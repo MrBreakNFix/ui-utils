@@ -12,8 +12,8 @@ import com.mrbreaknfix.ui_utils.gui.screen.UiUtilsConfigScreen;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.Browse;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.*;
 
@@ -30,7 +30,7 @@ public class SettingsWidget extends Widget {
                 () ->
                         mc.execute(
                                 () -> {
-                                    mc.setScreen(new UiUtilsConfigScreen(mc.currentScreen));
+                                    mc.gui.setScreen(new UiUtilsConfigScreen(mc.gui.screen()));
                                     System.out.println("Initializing UI Utils Config Screen");
                                 }));
         this.addChild(configButton);
@@ -58,13 +58,18 @@ public class SettingsWidget extends Widget {
         eventManager.addListener(this);
 
         if (mc.getWindow() != null) {
-            repositionWidgets(mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
+            repositionWidgets(
+                    mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
         }
     }
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {}
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {}
 
     @Subscribe
     public void onResize(ScreenResizeEvent event) {

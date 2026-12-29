@@ -8,6 +8,7 @@ package com.mrbreaknfix.ui_utils.gui.screen;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.ScreenOverlay;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.*;
@@ -15,14 +16,12 @@ import com.mrbreaknfix.ui_utils.gui.widget.widgets.setting.*;
 import com.mrbreaknfix.ui_utils.persistance.PersistentSettings;
 import com.mrbreaknfix.ui_utils.persistance.Settings;
 
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -34,7 +33,7 @@ public class UiUtilsConfigScreen extends Screen {
     private static final int PANEL_PADDING = 5;
 
     public UiUtilsConfigScreen(Screen parent) {
-        super(Text.of("UI Utils Config"));
+        super(Component.nullToEmpty("UI Utils Config"));
         this.parent = parent;
         this.overlay = new ScreenOverlay();
     }
@@ -179,7 +178,7 @@ public class UiUtilsConfigScreen extends Screen {
         resetButton.setOnClick(
                 () -> {
                     GuiTheme.resetToDefaults();
-                    this.client.setScreen(new UiUtilsConfigScreen(this.parent));
+                    this.minecraft.gui.setScreen(new UiUtilsConfigScreen(this.parent));
                 });
         overlay.addWidget(resetButton);
     }
@@ -263,20 +262,21 @@ public class UiUtilsConfigScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(
+            GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
         overlay.render(context, mouseX, mouseY, delta);
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         GuiTheme.save();
         overlay.close();
-        mc.setScreen(parent);
+        mc.gui.setScreen(parent);
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.button();
@@ -289,7 +289,7 @@ public class UiUtilsConfigScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(Click click) {
+    public boolean mouseReleased(MouseButtonEvent click) {
         double mouseX = click.x();
         double mouseY = click.y();
         int button = click.button();
@@ -305,12 +305,12 @@ public class UiUtilsConfigScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
-        int keyCode = input.getKeycode();
-        int scanCode = input.scancode();
+    public boolean keyPressed(KeyEvent input) {
+        int keyCode = input.input();
+        int scanCode = input.keycode();
         int modifiers = input.modifiers();
 
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && activeColorPicker != null) {
+        if (keyCode == InputConstants.KEY_ESCAPE && activeColorPicker != null) {
             overlay.removeTopLevelWidget(activeColorPicker);
             activeColorPicker = null;
             return true;
@@ -319,13 +319,15 @@ public class UiUtilsConfigScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(CharInput input) {
-        return overlay.charTyped((char) input.codepoint(), input.modifiers())
+    public boolean charTyped(CharacterEvent input) {
+        return overlay.charTyped(
+                        (char) input.codepoint(),
+                        this.minecraft.hasShiftDown() ? InputConstants.MOD_SHIFT : 0)
                 || super.charTyped(input);
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
@@ -350,7 +352,7 @@ public class UiUtilsConfigScreen extends Screen {
         }
 
         public void addRow(SettingRow row) {
-            row.init(currentY, width, panel, overlay, textRenderer, opener);
+            row.init(currentY, width, panel, overlay, font, opener);
             currentY += row.height();
         }
     }

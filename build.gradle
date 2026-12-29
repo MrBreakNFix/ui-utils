@@ -1,7 +1,5 @@
-import net.fabricmc.loom.api.mappings.layered.MappingsNamespace
-
 plugins {
-    id 'fabric-loom' version '1.12-SNAPSHOT'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'maven-publish'
     id 'com.diffplug.spotless' version '8.0.0'
 }
@@ -30,15 +28,14 @@ loom {
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
     implementation("org.java-websocket:Java-WebSocket:1.6.0")
     include("org.java-websocket:Java-WebSocket:1.6.0")
 
-    modCompileOnly 'com.google.code.gson:gson:2.10.1'
+    compileOnly 'com.google.code.gson:gson:2.10.1'
 
     //todo: re-write and re-implement
 //    modImplementation(group: 'com.mrbreaknfix', name: 'breakery-device-java', version: '1.0.0')
@@ -59,8 +56,10 @@ tasks.register('compileGeneratorTools', JavaCompile) {
     source = sourceSets.main.java
     include 'com/mrbreaknfix/ui_utils/tool/**'
     classpath = sourceSets.main.compileClasspath
-    destinationDirectory = file("$buildDir/classes/java/generatorTools")
+    destinationDirectory = layout.buildDirectory.dir("classes/java/generatorTools")
 }
+
+def minecraftJar = sourceSets.main.compileClasspath.filter { it.name.startsWith('minecraft-') }
 
 // generate GeneratedPacketRegistry.java from JAR and inject into source
 tasks.register('generatePacketRegistry', JavaExec) {
@@ -70,33 +69,27 @@ tasks.register('generatePacketRegistry', JavaExec) {
     mainClass = 'com.mrbreaknfix.ui_utils.tool.UiUtilsPacketRegistrarGeneratorFinal'
     classpath = sourceSets.main.compileClasspath + files(compileGeneratorTools.destinationDirectory)
     def outputDir = file("src/main/java/com/mrbreaknfix/ui_utils/packet")
-    def minecraftJarCollection = loom.getMinecraftJarsCollection(MappingsNamespace.NAMED)
-    inputs.files(minecraftJarCollection)
+    inputs.files(minecraftJar)
     outputs.dir(outputDir)
 
     doFirst {
-        def minecraftJarFile = minecraftJarCollection.getSingleFile()
-        args = [outputDir.absolutePath, minecraftJarFile.absolutePath]
+        args = [outputDir.absolutePath, minecraftJar.singleFile.absolutePath]
     }
 }
 
-// generate PacketNameUtil.java from the local mappings
+// generate PacketNameUtil.java from the Minecraft JAR
 tasks.register('generatePacketNameMap', JavaExec) {
     group = 'build'
-    description = 'Generates the packet name mapping utility class.'
+    description = 'Generates the packet name utility class.'
     dependsOn compileGeneratorTools
     mainClass = 'com.mrbreaknfix.ui_utils.tool.PacketNameMapGenerator'
     classpath = files(compileGeneratorTools.destinationDirectory)
     def outputDir = file("src/main/java/com/mrbreaknfix/ui_utils/packet")
-
-    // get mappings dependency configuration.
-    def mappingsFileCollection = configurations.mappings
-    inputs.files(mappingsFileCollection)
+    inputs.files(minecraftJar)
     outputs.dir(outputDir)
 
     doFirst {
-        def mappingsFile = mappingsFileCollection.getSingleFile()
-        args = [outputDir.absolutePath, mappingsFile.absolutePath]
+        args = [outputDir.absolutePath, minecraftJar.singleFile.absolutePath]
     }
 }
 
@@ -122,7 +115,7 @@ tasks.register('compilePiicServerJava', JavaCompile) {
     source = sourceSets.main.java
     include 'com/mrbreaknfix/ui_utils/pIIC/server/**'
     classpath = configurations.piicRuntime
-    destinationDirectory = file("$buildDir/classes/java/piic")
+    destinationDirectory = layout.buildDirectory.dir("classes/java/piic")
 }
 
 // build the fat JAR for the p.IIC manager.
@@ -155,7 +148,7 @@ processResources {
         into 'assets/ui_utils/bin'
     }
 
-    filteringCharset "UTF-8"
+    filteringCharset = "UTF-8"
     filesMatching("fabric.mod.json") {
         // Use the local variables here, NOT 'project.version'
         expand "version": modVersion,
@@ -164,9 +157,10 @@ processResources {
     }
 }
 
-def targetJavaVersion = 21
+def targetJavaVersion = 25
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
+    it.options.compilerArgs += ["-Xmaxerrs", "1000"]
     if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
         it.options.release.set(targetJavaVersion)
     }
@@ -181,8 +175,9 @@ java {
 }
 
 jar {
-    from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}" }
+    def archivesName = base.archivesName.get()
+    from("LICENSE.txt") {
+        rename { "LICENSE_${archivesName}.txt" }
     }
 }
 

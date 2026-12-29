@@ -19,12 +19,12 @@ import com.mrbreaknfix.ui_utils.event.events.PacketEvent;
 import com.mrbreaknfix.ui_utils.event.events.TickEvent;
 import com.mrbreaknfix.ui_utils.mixin.accessor.ClientPlayNetworkHandlerAccessor;
 
-import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
-import net.minecraft.network.packet.s2c.play.CommandTreeS2CPacket;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
+import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.eventManager;
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
@@ -54,10 +54,8 @@ public class PluginScanner {
         plugins.addAll(commandTreePlugins);
 
         if (alias != null) {
-            mc.getNetworkHandler()
-                    .sendPacket(
-                            new RequestCommandCompletionsC2SPacket(
-                                    random.nextInt(200), alias + " "));
+            mc.getConnection()
+                    .send(new ServerboundCommandSuggestionPacket(random.nextInt(200), alias + " "));
             tick = true;
         } else getPluginsJson();
     }
@@ -68,7 +66,12 @@ public class PluginScanner {
         if (!tick) return;
         ticks++;
 
-        if (ticks >= 100) getPluginsJson();
+        if (ticks >= 100) finishScan();
+    }
+
+    private void finishScan() {
+        tick = false;
+        mc.execute(this::getPluginsJson);
     }
 
     private void getPluginsJson() {
@@ -79,24 +82,22 @@ public class PluginScanner {
                     "[Ui-Utils] Detected Plugins: %s ",
                     Strings.join(plugins.toArray(new String[0]), ", "));
             if (mc.player != null) {
-                mc.player.sendMessage(
-                        Text.literal("[Ui-Utils] Detected Plugins: ")
-                                .formatted(Formatting.LIGHT_PURPLE)
+                mc.player.sendSystemMessage(
+                        Component.literal("[Ui-Utils] Detected Plugins: ")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE)
                                 .append(
-                                        Text.literal(
+                                        Component.literal(
                                                         Strings.join(
                                                                 plugins.toArray(new String[0]),
                                                                 ", "))
-                                                .formatted(Formatting.GRAY)),
-                        false);
+                                                .withStyle(ChatFormatting.GRAY)));
             }
         } else {
             //            System.out.println("No plugins detected");
             if (mc.player != null) {
-                mc.player.sendMessage(
-                        Text.literal("[Ui-Utils] No plugins detected =[")
-                                .formatted(Formatting.LIGHT_PURPLE),
-                        false);
+                mc.player.sendSystemMessage(
+                        Component.literal("[Ui-Utils] No plugins detected =[")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE));
             }
         }
 
@@ -107,7 +108,7 @@ public class PluginScanner {
 
     @Subscribe
     private void onSendPacket(PacketEvent.Send event) {
-        if (tick && event.packet instanceof RequestCommandCompletionsC2SPacket) event.cancel();
+        if (tick && event.packet instanceof ServerboundCommandSuggestionPacket) event.cancel();
     }
 
     @Subscribe
@@ -118,7 +119,7 @@ public class PluginScanner {
         // straight away and not need to send a command completion packet for essentially the same
         // results
 
-        if (event.packet instanceof CommandTreeS2CPacket packet) {
+        if (event.packet instanceof ClientboundCommandsPacket packet) {
             ClientPlayNetworkHandlerAccessor handler =
                     (ClientPlayNetworkHandlerAccessor) event.connection.getPacketListener();
             commandTreePlugins.clear();
@@ -129,8 +130,8 @@ public class PluginScanner {
             // LiteralCommandNode, so we don't need to worry about checking or casting and can just
             // grab the name
             if (handler != null) {
-                packet.getCommandTree(
-                                CommandRegistryAccess.of(
+                packet.getRoot(
+                                CommandBuildContext.simple(
                                         handler.uiutils$getCombinedDynamicRegistries(),
                                         handler.uiutils$getEnabledFeatures()),
                                 ClientPlayNetworkHandlerAccessor.uiutils$getCommandNodeFactory())
@@ -155,8 +156,8 @@ public class PluginScanner {
         if (!tick) return;
 
         try {
-            if (event.packet instanceof CommandSuggestionsS2CPacket packet) {
-                Suggestions matches = packet.getSuggestions();
+            if (event.packet instanceof ClientboundCommandSuggestionsPacket packet) {
+                Suggestions matches = packet.toSuggestions();
 
                 if (matches.isEmpty()) {
                     System.err.println("Command suggestions are empty.");
@@ -168,7 +169,7 @@ public class PluginScanner {
                     if (!plugins.contains(pluginName.toLowerCase())) plugins.add(pluginName);
                 }
 
-                getPluginsJson();
+                finishScan();
             }
         } catch (Exception e) {
             System.err.println("Error while getting command suggestions: " + e.getMessage());

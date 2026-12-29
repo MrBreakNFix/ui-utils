@@ -22,20 +22,20 @@ import com.mrbreaknfix.ui_utils.command.CommandResult;
 import com.mrbreaknfix.ui_utils.packet.GeneratedPacketRegistry;
 import com.mrbreaknfix.ui_utils.packet.PacketMetadata;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
-import net.minecraft.network.packet.c2s.login.LoginQueryResponsePayload;
-import net.minecraft.recipe.NetworkRecipeId;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.login.custom.CustomQueryAnswerPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.display.RecipeDisplayId;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -83,8 +83,8 @@ public class RawSendCommand extends BaseCommand {
         return !(type == ItemStack.class
                 || type == Int2ObjectMap.class
                 || type == BlockHitResult.class
-                || type == SyncedClientOptions.class
-                || type == PlayerAbilities.class);
+                || type == ClientInformation.class
+                || type == Abilities.class);
     }
 
     private static boolean isSupported(Class<?> type) {
@@ -106,23 +106,23 @@ public class RawSendCommand extends BaseCommand {
                 || type == UUID.class
                 || type == Identifier.class
                 || type == BlockPos.class
-                || type == Vec3d.class
+                || type == Vec3.class
                 || type == Optional.class
                 || type == byte[].class
                 || type == Instant.class
                 || type == List.class
-                || type == NetworkRecipeId.class
-                || type == PlayerInput.class
-                || type == LoginQueryResponsePayload.class;
+                || type == RecipeDisplayId.class
+                || type == Input.class
+                || type == CustomQueryAnswerPayload.class;
     }
 
     private static String getSimpleTypeName(Class<?> type) {
         if (!isUserProvided(type)) return type.getSimpleName() + "(auto)";
         if (type == BlockPos.class) return "BlockPos(x y z)";
-        if (type == Vec3d.class) return "Vec3d(x y z)";
+        if (type == Vec3.class) return "Vec3d(x y z)";
         if (type == byte[].class) return "byte[](hex)";
         if (type == List.class) return "List(csv)";
-        if (type == PlayerInput.class) return "PlayerInput(fwd back left right jump sneak sprint)";
+        if (type == Input.class) return "PlayerInput(fwd back left right jump sneak sprint)";
         return type.getSimpleName();
     }
 
@@ -163,7 +163,7 @@ public class RawSendCommand extends BaseCommand {
             return CommandResult.of(false, "Unknown packet: " + packetKey);
         }
 
-        if (mc.getNetworkHandler() == null) {
+        if (mc.getConnection() == null) {
             return CommandResult.of(false, "Not connected to a server.");
         }
 
@@ -173,7 +173,7 @@ public class RawSendCommand extends BaseCommand {
         try {
             Packet<?> packet = createPacket(info, stringArgs);
             for (int i = 0; i < times; i++) {
-                mc.getNetworkHandler().sendPacket(packet);
+                mc.getConnection().send(packet);
             }
 
             JsonObject jsonBody = new JsonObject();
@@ -386,11 +386,11 @@ public class RawSendCommand extends BaseCommand {
             node.then(
                     ArgumentNode.argument("<y:int>", "Y")
                             .then(ArgumentNode.argument("<z:int>", "Z")));
-        if (type == Vec3d.class)
+        if (type == Vec3.class)
             node.then(
                     ArgumentNode.argument("<y:double>", "Y")
                             .then(ArgumentNode.argument("<z:double>", "Z")));
-        if (type == PlayerInput.class) {
+        if (type == Input.class) {
             node.then(
                     ArgumentNode.argument("<forward:boolean>", "Forward")
                             .then(
@@ -442,8 +442,8 @@ public class RawSendCommand extends BaseCommand {
             if (type == boolean.class || type == Boolean.class) return Boolean.parseBoolean(val);
             if (type.isEnum()) return Enum.valueOf((Class<Enum>) type, val.toUpperCase());
             if (type == UUID.class) return UUID.fromString(val);
-            if (type == Identifier.class) return Identifier.of(val);
-            if (type == NetworkRecipeId.class) return new NetworkRecipeId(Integer.parseInt(val));
+            if (type == Identifier.class) return Identifier.parse(val);
+            if (type == RecipeDisplayId.class) return new RecipeDisplayId(Integer.parseInt(val));
             if (type == byte[].class) return hexStringToByteArray(val);
             if (type == Instant.class)
                 return val.equalsIgnoreCase("now")
@@ -454,8 +454,8 @@ public class RawSendCommand extends BaseCommand {
                         Integer.parseInt(val),
                         Integer.parseInt(context.next()),
                         Integer.parseInt(context.next()));
-            if (type == Vec3d.class)
-                return new Vec3d(
+            if (type == Vec3.class)
+                return new Vec3(
                         Double.parseDouble(val),
                         Double.parseDouble(context.next()),
                         Double.parseDouble(context.next()));
@@ -463,16 +463,16 @@ public class RawSendCommand extends BaseCommand {
                 if (val.equalsIgnoreCase("null") || val.equalsIgnoreCase("empty"))
                     return Optional.empty();
                 if (paramName.equalsIgnoreCase("title")) return Optional.of(val);
-                return Optional.of(Identifier.of(val));
+                return Optional.of(Identifier.parse(val));
             }
             if (type == List.class) {
                 if (paramName.equalsIgnoreCase("pages"))
                     return Arrays.asList(val.split("\\|\\|\\|"));
                 return Arrays.stream(val.split(","))
-                        .map(Identifier::of)
+                        .map(Identifier::parse)
                         .collect(Collectors.toList());
             }
-            if (type == PlayerInput.class) {
+            if (type == Input.class) {
                 boolean forward = Boolean.parseBoolean(val);
                 boolean backward = Boolean.parseBoolean(context.next());
                 boolean left = Boolean.parseBoolean(context.next());
@@ -480,11 +480,11 @@ public class RawSendCommand extends BaseCommand {
                 boolean jump = Boolean.parseBoolean(context.next());
                 boolean sneak = Boolean.parseBoolean(context.next());
                 boolean sprint = Boolean.parseBoolean(context.next());
-                return new PlayerInput(forward, backward, left, right, jump, sneak, sprint);
+                return new Input(forward, backward, left, right, jump, sneak, sprint);
             }
-            if (type == LoginQueryResponsePayload.class) {
+            if (type == CustomQueryAnswerPayload.class) {
                 byte[] data = hexStringToByteArray(val);
-                return (LoginQueryResponsePayload) buf -> buf.writeBytes(data);
+                return (CustomQueryAnswerPayload) buf -> buf.writeBytes(data);
             }
         } catch (Exception e) {
             throw new IllegalArgumentException(
@@ -504,20 +504,20 @@ public class RawSendCommand extends BaseCommand {
     private Object createAutoFilledParameter(Class<?> type) {
         if (type == ItemStack.class) return ItemStack.EMPTY;
         if (type == Int2ObjectMap.class) return new Int2ObjectArrayMap<>();
-        if (type == SyncedClientOptions.class) return SyncedClientOptions.createDefault();
-        if (type == PlayerAbilities.class)
-            return mc.player != null ? mc.player.getAbilities() : new PlayerAbilities();
+        if (type == ClientInformation.class) return ClientInformation.createDefault();
+        if (type == Abilities.class)
+            return mc.player != null ? mc.player.getAbilities() : new Abilities();
         if (type == BlockHitResult.class) {
             Entity camera = mc.getCameraEntity();
             if (camera == null)
                 throw new IllegalStateException(
                         "Cannot generate BlockHitResult: no camera entity.");
-            HitResult result = camera.raycast(5.0, 0.0f, false);
+            HitResult result = camera.pick(5.0, 0.0f, false);
             if (result.getType() == HitResult.Type.BLOCK) return result;
-            return BlockHitResult.createMissed(
-                    camera.getEyePos(),
-                    Direction.getFacing(camera.getRotationVector()),
-                    BlockPos.ofFloored(camera.getEyePos()));
+            return BlockHitResult.miss(
+                    camera.getEyePosition(),
+                    Direction.getApproximateNearest(camera.getLookAngle()),
+                    BlockPos.containing(camera.getEyePosition()));
         }
         throw new IllegalArgumentException(
                 "Unsupported auto-filled parameter type: " + type.getName());

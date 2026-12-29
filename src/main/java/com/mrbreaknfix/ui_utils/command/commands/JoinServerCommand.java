@@ -12,10 +12,10 @@ import com.mrbreaknfix.ui_utils.command.ArgumentNode;
 import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.resource.language.I18n;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.client.resources.language.I18n;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -28,13 +28,13 @@ public class JoinServerCommand extends BaseCommand {
         String ip = parsedArgs.getFirst().toString();
         mc.execute(
                 () -> {
-                    ServerInfo si =
-                            new ServerInfo(
-                                    I18n.translate("selectServer.defaultName"),
+                    ServerData si =
+                            new ServerData(
+                                    I18n.get("selectServer.defaultName"),
                                     ip,
-                                    ServerInfo.ServerType.OTHER);
-                    ConnectScreen.connect(
-                            mc.currentScreen, mc, ServerAddress.parse(ip), si, false, null);
+                                    ServerData.Type.OTHER);
+                    ConnectScreen.startConnecting(
+                            mc.gui.screen(), mc, ServerAddress.parseString(ip), si, false, null);
                 });
 
         JsonObject jsonBody = new JsonObject();

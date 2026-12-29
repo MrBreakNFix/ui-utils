@@ -14,8 +14,15 @@ import com.mrbreaknfix.ui_utils.command.block.blueprint.ShapeShifterConfig.Shape
 import com.mrbreaknfix.ui_utils.packet.GeneratedPacketRegistry;
 import com.mrbreaknfix.ui_utils.packet.PacketMetadata;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.login.custom.CustomQueryAnswerPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.display.RecipeDisplayId;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class RawSendBlockProvider implements IBlockProvider {
 
@@ -36,11 +43,11 @@ public class RawSendBlockProvider implements IBlockProvider {
 
     private static boolean isUserProvided(Class<?> type) {
         String name = type.getName();
-        return !(name.equals("net.minecraft.item.ItemStack")
+        return !(type == ItemStack.class
                 || name.startsWith("it.unimi.dsi.fastutil")
-                || name.equals("net.minecraft.util.hit.BlockHitResult")
-                || name.equals("net.minecraft.network.packet.c2s.common.SyncedClientOptions")
-                || name.equals("net.minecraft.entity.player.PlayerAbilities"));
+                || type == BlockHitResult.class
+                || type == ClientInformation.class
+                || type == Abilities.class);
     }
 
     private static boolean canGenerateRuleForType(Class<?> type) {
@@ -56,18 +63,17 @@ public class RawSendBlockProvider implements IBlockProvider {
                 || type == boolean.class
                 || type == Boolean.class
                 || type.isEnum()
-                || type.getName().equals("net.minecraft.util.Identifier")
+                || type == Identifier.class
                 || type == BlockPos.class
-                || type == Vec3d.class
+                || type == Vec3.class
                 || type == UUID.class
                 || type == byte[].class
-                || type.getName().equals("net.minecraft.recipe.NetworkRecipeId")
-                || type.getName()
-                        .equals("net.minecraft.network.packet.c2s.login.LoginQueryResponsePayload")
+                || type == RecipeDisplayId.class
+                || type == CustomQueryAnswerPayload.class
                 || type.getName().equals("java.util.Optional")
                 || type.getName().equals("java.util.List")
                 || type.getName().equals("java.time.Instant")
-                || type.getName().equals("net.minecraft.util.PlayerInput");
+                || type == net.minecraft.world.entity.player.Input.class;
     }
 
     @Override
@@ -121,7 +127,7 @@ public class RawSendBlockProvider implements IBlockProvider {
                     ShapeRule.valueInput(baseName + "_Y", paramName + ".y", "Number"),
                     ShapeRule.valueInput(baseName + "_Z", paramName + ".z", "Number"));
         }
-        if (type == Vec3d.class) {
+        if (type == Vec3.class) {
             return List.of(
                     ShapeRule.valueInput(baseName + "_X", paramName + ".x", "Number"),
                     ShapeRule.valueInput(baseName + "_Y", paramName + ".y", "Number"),

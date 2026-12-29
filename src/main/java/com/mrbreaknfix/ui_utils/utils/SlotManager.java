@@ -5,10 +5,10 @@
  */
 package com.mrbreaknfix.ui_utils.utils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
+import net.minecraft.world.inventory.Slot;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -25,22 +25,22 @@ public class SlotManager {
         this.highlightColor = new Color(0xFFc700ff);
     }
 
-    public void drawSlotID(DrawContext context, Slot slot) {
-        if (mc.currentScreen == null) return;
-        Text text =
-                Text.literal(String.valueOf(slot.id))
-                        .styled(style -> style.withColor(slotIDTextColor.getHex()));
+    public void drawSlotID(GuiGraphicsExtractor context, Slot slot) {
+        if (mc.gui.screen() == null) return;
+        Component text =
+                Component.literal(String.valueOf(slot.index))
+                        .withStyle(style -> style.withColor(slotIDTextColor.getHex()));
 
-        int textWidth = mc.textRenderer.getWidth(text);
+        int textWidth = mc.font.width(text);
 
         int textX = slot.x + slotSize / 4 - textWidth / 2;
         int textY = slot.y + slotSize / 4 - 4;
 
-        context.drawText(
-                mc.currentScreen.getTextRenderer(), text, textX, textY, Colors.PURPLE, false);
+        context.text(
+                mc.gui.screen().getFont(), text, textX, textY, CommonColors.DARK_PURPLE, false);
     }
 
-    public void drawHighlightedOnSlot(DrawContext context, Slot slot) {
+    public void drawHighlightedOnSlot(GuiGraphicsExtractor context, Slot slot) {
         context.fill(
                 slot.x,
                 slot.y,
@@ -69,6 +69,10 @@ public class SlotManager {
 
     public void setHighlightColor(Color color) {
         this.highlightColor = color;
+    }
+
+    public Color getHighlightColor() {
+        return highlightColor;
     }
 
     public boolean shouldDrawSlotIDs() {

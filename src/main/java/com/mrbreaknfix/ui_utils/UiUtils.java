@@ -5,6 +5,7 @@
  */
 package com.mrbreaknfix.ui_utils;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.command.CommandSystem;
 import com.mrbreaknfix.ui_utils.command.WebSocketCommandServer;
 import com.mrbreaknfix.ui_utils.event.EventManager;
@@ -14,14 +15,12 @@ import com.mrbreaknfix.ui_utils.utils.*;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,10 +31,10 @@ public class UiUtils implements ClientModInitializer {
     public static PIICClient piicClient;
     public static final EventManager eventManager = new EventManager();
 
-    public static MinecraftClient mc;
+    public static Minecraft mc;
     public static WebSocketCommandServer webSocketCommandServer;
     public static UiUtilsOverlay overlay;
-    public static KeyBinding restoreScreenKey;
+    public static KeyMapping restoreScreenKey;
 
     public static int WEBSOCKET_COMMAND_SERVER_PORT = 33534;
     public static boolean isDevModeEnabled = FabricLoader.getInstance().isDevelopmentEnvironment();
@@ -48,7 +47,8 @@ public class UiUtils implements ClientModInitializer {
     public void onInitializeClient() {
         LOGGER.info("Initializing UI-Utils (Client)");
 
-        mc = MinecraftClient.getInstance();
+        mc = Minecraft.getInstance();
+        Capes.fetchAsync();
 
         version = VersionUtils.getModVersion(MOD_ID);
         isDevModeEnabled = version.contains("DEV");
@@ -59,18 +59,18 @@ public class UiUtils implements ClientModInitializer {
         initializeOverlay();
 
         restoreScreenKey =
-                KeyBindingHelper.registerKeyBinding(
-                        new KeyBinding(
+                KeyMappingHelper.registerKeyMapping(
+                        new KeyMapping(
                                 "Restore Screen ID: \"default\"",
-                                InputUtil.Type.KEYSYM,
-                                GLFW.GLFW_KEY_V,
-                                new KeyBinding.Category(Identifier.of("ui_utils"))));
+                                InputConstants.Type.KEYBOARD,
+                                InputConstants.KEY_V,
+                                new KeyMapping.Category(Identifier.parse("ui_utils"))));
 
         ClientTickEvents.END_CLIENT_TICK.register(
                 (client) -> {
-                    while (restoreScreenKey.wasPressed()) {
+                    while (restoreScreenKey.consumeClick()) {
                         try {
-                            if (client.world != null) {
+                            if (client.level != null) {
                                 ScreenSaver.loadScreen("default");
                             }
                         } catch (Exception e) {

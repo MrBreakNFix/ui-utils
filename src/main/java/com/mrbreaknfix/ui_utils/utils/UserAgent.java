@@ -24,7 +24,7 @@ public class UserAgent {
         String uuid =
                 FabricLoader.getInstance().isDevelopmentEnvironment()
                         ? "Dev"
-                        : mc.getSession().getUuidOrNull().toString();
+                        : mc.getUser().getProfileId().toString();
 
         return "UiUtils/%s (Minecraft/%s; Fabric/%s; UUID=%s)"
                 .formatted(UIUTILS_VERSION, MINECRAFT_VERSION, fabricVersion, uuid);

@@ -9,13 +9,12 @@ import java.nio.IntBuffer;
 import java.util.List;
 
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.Window;
 import com.mrbreaknfix.ui_utils.command.ArgumentNode;
 import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 
-import net.minecraft.client.util.Window;
-
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLVideo;
 import org.lwjgl.system.MemoryStack;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
@@ -29,19 +28,14 @@ public class WindowCommand extends BaseCommand {
 
         String action = parsedArgs.getFirst().toString().toLowerCase();
         Window window = mc.getWindow();
-        long handle = window.getHandle();
+        long handle = window.handle();
 
         return switch (action) {
             case "alwaysontop" -> {
                 if (parsedArgs.size() < 2)
                     yield CommandResult.of(false, "Usage: window alwaysontop <true|false>");
                 boolean enable = Boolean.parseBoolean(parsedArgs.get(1).toString());
-                mc.execute(
-                        () ->
-                                GLFW.glfwSetWindowAttrib(
-                                        handle,
-                                        GLFW.GLFW_FLOATING,
-                                        enable ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE));
+                mc.execute(() -> SDLVideo.SDL_SetWindowAlwaysOnTop(handle, enable));
 
                 JsonObject jsonBody = new JsonObject();
                 jsonBody.addProperty("alwaysOnTop", enable);
@@ -49,22 +43,22 @@ public class WindowCommand extends BaseCommand {
             }
 
             case "minimize" -> {
-                mc.execute(() -> GLFW.glfwIconifyWindow(handle));
+                mc.execute(() -> SDLVideo.SDL_MinimizeWindow(handle));
                 yield CommandResult.of(true, "Window minimized.");
             }
 
             case "maximize" -> {
-                mc.execute(() -> GLFW.glfwMaximizeWindow(handle));
+                mc.execute(() -> SDLVideo.SDL_MaximizeWindow(handle));
                 yield CommandResult.of(true, "Window maximized.");
             }
 
             case "restore" -> {
-                mc.execute(() -> GLFW.glfwRestoreWindow(handle));
+                mc.execute(() -> SDLVideo.SDL_RestoreWindow(handle));
                 yield CommandResult.of(true, "Window restored.");
             }
 
             case "focus" -> {
-                mc.execute(() -> GLFW.glfwFocusWindow(handle));
+                mc.execute(() -> SDLVideo.SDL_RaiseWindow(handle));
                 yield CommandResult.of(true, "Window focused.");
             }
 
@@ -76,7 +70,7 @@ public class WindowCommand extends BaseCommand {
                                 .map(Object::toString)
                                 .reduce((a, b) -> a + " " + b)
                                 .orElse("");
-                mc.execute(() -> GLFW.glfwSetWindowTitle(handle, title));
+                mc.execute(() -> window.setTitle(title));
 
                 JsonObject jsonBody = new JsonObject();
                 jsonBody.addProperty("title", title);
@@ -89,7 +83,7 @@ public class WindowCommand extends BaseCommand {
                 try {
                     int width = Integer.parseInt(parsedArgs.get(1).toString());
                     int height = Integer.parseInt(parsedArgs.get(2).toString());
-                    mc.execute(() -> GLFW.glfwSetWindowSize(handle, width, height));
+                    mc.execute(() -> SDLVideo.SDL_SetWindowSize(handle, width, height));
 
                     JsonObject jsonBody = new JsonObject();
                     jsonBody.addProperty("width", width);
@@ -107,7 +101,7 @@ public class WindowCommand extends BaseCommand {
                 try {
                     int x = Integer.parseInt(parsedArgs.get(1).toString());
                     int y = Integer.parseInt(parsedArgs.get(2).toString());
-                    mc.execute(() -> GLFW.glfwSetWindowPos(handle, x, y));
+                    mc.execute(() -> SDLVideo.SDL_SetWindowPosition(handle, x, y));
 
                     JsonObject jsonBody = new JsonObject();
                     jsonBody.addProperty("x", x);
@@ -123,7 +117,7 @@ public class WindowCommand extends BaseCommand {
                 try (MemoryStack stack = MemoryStack.stackPush()) {
                     IntBuffer widthBuffer = stack.mallocInt(1);
                     IntBuffer heightBuffer = stack.mallocInt(1);
-                    GLFW.glfwGetWindowSize(handle, widthBuffer, heightBuffer);
+                    SDLVideo.SDL_GetWindowSize(handle, widthBuffer, heightBuffer);
                     int width = widthBuffer.get(0);
                     int height = heightBuffer.get(0);
 
@@ -138,7 +132,7 @@ public class WindowCommand extends BaseCommand {
                 try (MemoryStack stack = MemoryStack.stackPush()) {
                     IntBuffer xBuffer = stack.mallocInt(1);
                     IntBuffer yBuffer = stack.mallocInt(1);
-                    GLFW.glfwGetWindowPos(handle, xBuffer, yBuffer);
+                    SDLVideo.SDL_GetWindowPosition(handle, xBuffer, yBuffer);
                     int x = xBuffer.get(0);
                     int y = yBuffer.get(0);
 

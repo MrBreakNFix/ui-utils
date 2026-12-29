@@ -8,14 +8,14 @@ package com.mrbreaknfix.ui_utils.gui.widget.widgets.setting;
 import com.mrbreaknfix.ui_utils.gui.ScreenOverlay;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
 public class ClickableLabelWidget extends Widget {
-    private final Text baseText;
+    private final Component baseText;
     private final int color;
     private final int hoverColor;
     private final boolean shadow;
@@ -25,13 +25,13 @@ public class ClickableLabelWidget extends Widget {
             String id,
             int x,
             int y,
-            Text text,
+            Component text,
             int color,
             int hoverColor,
             boolean shadow,
             Runnable onClick,
             ScreenOverlay overlay) {
-        super(id, x, y, mc.textRenderer.getWidth(text), mc.textRenderer.fontHeight, overlay);
+        super(id, x, y, mc.font.width(text), mc.font.lineHeight, overlay);
         this.baseText = text;
         this.color = color;
         this.hoverColor = hoverColor;
@@ -41,15 +41,19 @@ public class ClickableLabelWidget extends Widget {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         boolean hovered = this.isMouseOver(mouseX, mouseY);
         int currentColor = hovered ? hoverColor : color;
         if ((currentColor & 0xFF000000) == 0) currentColor |= 0xFF000000;
 
         if (shadow) {
-            context.drawTextWithShadow(screen.getTextRenderer(), baseText, x, y, currentColor);
+            context.text(screen.getFont(), baseText, x, y, currentColor);
         } else {
-            context.drawText(screen.getTextRenderer(), baseText, x, y, currentColor, false);
+            context.text(screen.getFont(), baseText, x, y, currentColor, false);
         }
     }
 

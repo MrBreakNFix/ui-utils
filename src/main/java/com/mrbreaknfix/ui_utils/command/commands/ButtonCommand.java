@@ -20,7 +20,7 @@ public class ButtonCommand extends BaseCommand {
     @Override
     @SuppressWarnings("unchecked")
     protected CommandResult<?> executeParsed(List<Object> rawArgs) {
-        if (mc.player == null || mc.player.currentScreenHandler == null)
+        if (mc.player == null || mc.player.containerMenu == null)
             return CommandResult.of(false, "You must be in a screen to use this command.");
         ParsedInput input = parseNamedArguments((List<String>) (List<?>) rawArgs);
         List<String> positional = input.positional();
@@ -34,7 +34,7 @@ public class ButtonCommand extends BaseCommand {
                             input.named()
                                     .getOrDefault(
                                             "syncId",
-                                            String.valueOf(mc.player.currentScreenHandler.syncId)));
+                                            String.valueOf(mc.player.containerMenu.containerId)));
             int times = Integer.parseInt(input.named().getOrDefault("times", "1"));
             if (times <= 0 || times > 100)
                 return CommandResult.of(false, "Times must be between 1 and 100.");

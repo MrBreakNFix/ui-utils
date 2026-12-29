@@ -9,19 +9,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.widget.*;
 import com.mrbreaknfix.ui_utils.utils.CursorManager;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.MathHelper;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -100,7 +99,7 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
      * @param scrollY The new vertical scroll position.
      */
     public void setScrollY(double scrollY) {
-        this.scrollY = MathHelper.clamp(scrollY, 0, maxScrollY);
+        this.scrollY = Mth.clamp(scrollY, 0, maxScrollY);
         this.targetScrollY = this.scrollY;
     }
 
@@ -118,8 +117,8 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
 
     private void recalculateScroll() {
         this.maxScrollY = Math.max(0, contentHeight - (height - (paddingTop + paddingBottom)));
-        this.targetScrollY = MathHelper.clamp(this.targetScrollY, 0, maxScrollY);
-        this.scrollY = MathHelper.clamp(this.scrollY, 0, maxScrollY);
+        this.targetScrollY = Mth.clamp(this.targetScrollY, 0, maxScrollY);
+        this.scrollY = Mth.clamp(this.scrollY, 0, maxScrollY);
     }
 
     @Override
@@ -156,7 +155,7 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
     }
 
     @Override
-    public void renderDebugHighlight(DrawContext context, double mouseX, double mouseY) {
+    public void renderDebugHighlight(GuiGraphicsExtractor context, double mouseX, double mouseY) {
         GuiUtils.drawBorder(context, this.x, this.y, this.width, this.height, 0xFF00FF00);
 
         Widget hoveredChild = getHoveredChild(mouseX, mouseY);
@@ -171,13 +170,8 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
                     hoveredChild.getWidth(),
                     hoveredChild.getHeight(),
                     0xFF00FF00);
-            context.drawText(
-                    mc.textRenderer,
-                    hoveredChild.getId(),
-                    screenX + 2,
-                    screenY + 2,
-                    0xFF00FF00,
-                    false);
+            context.text(
+                    mc.font, hoveredChild.getId(), screenX + 2, screenY + 2, 0xFF00FF00, false);
         }
     }
 
@@ -197,7 +191,7 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
                 double mouseDelta = mouseY - scrollBarDragStartMouseY;
                 double scrollDelta = (mouseDelta / scrollableTrackHeight) * maxScrollY;
                 scrollY = scrollBarDragStartScrollY + scrollDelta;
-                scrollY = MathHelper.clamp(scrollY, 0, maxScrollY);
+                scrollY = Mth.clamp(scrollY, 0, maxScrollY);
                 targetScrollY = scrollY;
             }
         } else {
@@ -232,7 +226,11 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         context.fill(x, y, x + width, y + height, GuiTheme.WIDGET_BACKGROUND);
@@ -249,10 +247,10 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
                 contentRenderX + contentRenderWidth,
                 contentRenderY + contentRenderHeight);
 
-        context.createNewRootLayer();
+        context.nextStratum();
 
-        context.getMatrices().pushMatrix();
-        context.getMatrices().translate((float) contentRenderX, (float) (contentRenderY - scrollY));
+        context.pose().pushMatrix();
+        context.pose().translate((float) contentRenderX, (float) (contentRenderY - scrollY));
 
         double localMouseX = mouseX - contentRenderX;
         double localMouseY = mouseY - contentRenderY + scrollY;
@@ -261,7 +259,7 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
             widget.render(context, screen, localMouseX, localMouseY, deltaTicks);
         }
 
-        context.getMatrices().popMatrix();
+        context.pose().popMatrix();
         context.disableScissor();
 
         if (maxScrollY > 0) {
@@ -316,7 +314,7 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
     public void onMouseClick(double mouseX, double mouseY, double button) {
         if (!isMouseOver(mouseX, mouseY)) return;
 
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && isMouseOverScrollBar(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOverScrollBar(mouseX, mouseY)) {
             draggingScrollBar = true;
             scrollBarDragStartMouseY = mouseY;
             scrollBarDragStartScrollY = scrollY;
@@ -333,7 +331,7 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
 
             if (target instanceof Noisy) {
                 mc.getSoundManager()
-                        .play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
             }
         } else {
             if (focusedContentWidget != null) {
@@ -359,7 +357,7 @@ public class ScrollPanelWidget extends Widget implements Scrollable, Typeable, C
             double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (!isMouseOver(mouseX, mouseY) || isMouseOverScrollBar(mouseX, mouseY)) return false;
         targetScrollY -= verticalAmount * SCROLL_STEP;
-        targetScrollY = MathHelper.clamp(targetScrollY, 0, maxScrollY);
+        targetScrollY = Mth.clamp(targetScrollY, 0, maxScrollY);
         return true;
     }
 

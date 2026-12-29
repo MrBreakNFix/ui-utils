@@ -9,20 +9,19 @@ import com.mrbreaknfix.ui_utils.event.events.*;
 import com.mrbreaknfix.ui_utils.utils.ApiUtils;
 import com.mrbreaknfix.ui_utils.utils.Bulletin;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.GameLoadCookie;
+import net.minecraft.client.Minecraft;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.eventManager;
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 import static com.mrbreaknfix.ui_utils.utils.ApiUtils.startPinger;
 
-@Mixin(MinecraftClient.class)
+@Mixin(Minecraft.class)
 public class MinecraftClientMixin {
 
     @Inject(at = @At("HEAD"), method = "tick")
@@ -43,31 +42,23 @@ public class MinecraftClientMixin {
         eventManager.trigger(new InitEvent());
     }
 
-    @Inject(method = "setScreen", at = @At("RETURN"), cancellable = true)
-    private void onSetScreen(Screen screen, CallbackInfo ci) {
-        OpenScreenEvent event = new OpenScreenEvent(screen);
-        eventManager.trigger(event);
-        if (event.isCancelled()) ci.cancel();
-    }
-
-    @Inject(method = "stop", at = @At("HEAD"))
+    @Inject(method = "exitWorldAndClose", at = @At("HEAD"))
     public void stop(CallbackInfo ci) {
         eventManager.trigger(new GameClosedEvent.Soft());
     }
 
-    @Inject(method = "onInitFinished", at = @At("HEAD"))
-    public void onInitFinished(
-            MinecraftClient.LoadingContext loadingContext, CallbackInfoReturnable<Runnable> cir) {
+    @Inject(method = "onGameLoadFinished", at = @At("HEAD"))
+    public void onInitFinished(GameLoadCookie loadingContext, CallbackInfo ci) {
         eventManager.trigger(new InitFinishedEvent());
         eventManager.trigger(
                 new ScreenResizeEvent(
-                        mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight()));
+                        mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()));
     }
 
-    @Inject(method = "onResolutionChanged", at = @At("TAIL"))
+    @Inject(method = "resizeGui", at = @At("TAIL"))
     public void onResChanged(CallbackInfo ci) {
         eventManager.trigger(
                 new ScreenResizeEvent(
-                        mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight()));
+                        mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()));
     }
 }

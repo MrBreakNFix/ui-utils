@@ -8,9 +8,9 @@ package com.mrbreaknfix.ui_utils;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.ScreenHandler;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -23,14 +23,14 @@ public class ScreenSaver {
     }
 
     public static void saveScreen(String name) {
-        if (mc.currentScreen == null) {
+        if (mc.gui.screen() == null) {
             throw new IllegalStateException("Cannot save when no screen is open.");
         }
 
-        Screen currentScreen = mc.currentScreen;
-        ScreenHandler currentScreenHandler =
-                (currentScreen instanceof HandledScreen)
-                        ? ((HandledScreen<?>) currentScreen).getScreenHandler()
+        Screen currentScreen = mc.gui.screen();
+        AbstractContainerMenu currentScreenHandler =
+                (currentScreen instanceof AbstractContainerScreen)
+                        ? ((AbstractContainerScreen<?>) currentScreen).getMenu()
                         : null;
 
         savedScreens.put(name, new SavedScreen(currentScreen, currentScreenHandler));
@@ -44,10 +44,10 @@ public class ScreenSaver {
 
         mc.execute(
                 () -> {
-                    mc.setScreen(saved.screen());
+                    mc.gui.setScreen(saved.screen());
 
                     if (mc.player != null && saved.screenHandler() != null) {
-                        mc.player.currentScreenHandler = saved.screenHandler();
+                        mc.player.containerMenu = saved.screenHandler();
                     }
                 });
     }

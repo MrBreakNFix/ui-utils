@@ -9,20 +9,19 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mrbreaknfix.ui_utils.UiUtils;
 import com.mrbreaknfix.ui_utils.gui.widget.*;
 import com.mrbreaknfix.ui_utils.persistance.OverlayPersistence;
 import com.mrbreaknfix.ui_utils.utils.CursorManager;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.eventManager;
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
@@ -37,7 +36,7 @@ public abstract class BaseOverlay {
     private Widget draggingWidget = null;
     private Widget lastDraggedWidget = null;
     private double lastMouseX = -1, lastMouseY = -1;
-    public static int lastCursor = -1;
+    public static CursorType lastCursor = null;
 
     public BaseOverlay(File file) {
         this.widgets = new ArrayList<>();
@@ -103,18 +102,12 @@ public abstract class BaseOverlay {
 
     public void update(Screen screen, double mouseX, double mouseY, float deltaTicks) {
         if (!enabled) return;
-        getStreamOfAllWidgets()
-                .forEach(
-                        widget -> {
-                            if (widget.isVisible()) widget.update(mouseX, mouseY, deltaTicks);
-                        });
+        for (Widget widget : collectAllWidgets()) {
+            if (widget.isVisible()) widget.update(mouseX, mouseY, deltaTicks);
+        }
 
         if (draggingWidget != null) {
-            boolean isRightClickHeld =
-                    GLFW.glfwGetMouseButton(
-                                    mc.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT)
-                            == GLFW.GLFW_PRESS;
-            if (isRightClickHeld) {
+            if (mc.mouseHandler.isRightPressed()) {
                 if (lastMouseX != -1 && lastMouseY != -1 && draggingWidget.isMovable()) {
                     double frameDeltaX = mouseX - lastMouseX;
                     double frameDeltaY = mouseY - lastMouseY;
@@ -135,12 +128,7 @@ public abstract class BaseOverlay {
             double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (!enabled) return false;
 
-        // find topmost widget
-        List<Widget> sortedWidgets =
-                getStreamOfAllWidgets()
-                        .filter(Widget::isVisible)
-                        .sorted(getDrawingOrderComparator())
-                        .toList();
+        List<Widget> sortedWidgets = visibleWidgetsInDrawOrder();
 
         for (int i = sortedWidgets.size() - 1; i >= 0; i--) {
             Widget widget = sortedWidgets.get(i);
@@ -159,47 +147,41 @@ public abstract class BaseOverlay {
         return false;
     }
 
-    private Comparator<Widget> getDrawingOrderComparator() {
-        return (w1, w2) -> {
-            Widget root1 = w1.getDeepestParent();
-            Widget root2 = w2.getDeepestParent();
-            boolean isTop1 = topLevelWidgets.contains(root1);
-            boolean isTop2 = topLevelWidgets.contains(root2);
+    private record LayeredWidget(Widget widget, int effectiveZIndex) {}
 
-            // 1. Prioritize top-level widgets. A "true" value is greater, so it will be sorted
-            // later.
-            if (isTop1 != isTop2) {
-                return Boolean.compare(isTop1, isTop2);
-            }
+    private List<Widget> visibleWidgetsInDrawOrder() {
+        List<Widget> ordered = new ArrayList<>();
+        appendVisibleByZIndex(widgets, ordered);
+        appendVisibleByZIndex(topLevelWidgets, ordered);
+        return ordered;
+    }
 
-            // 2. If they are in the same tree, prioritize children over parents.
-            if (root1 == root2) {
-                if (isDescendant(w1, w2)) { // w2 is a child of w1
-                    return -1; // w1 should be drawn before w2 (w2 is on top)
-                }
-                if (isDescendant(w2, w1)) { // w1 is a child of w2
-                    return 1; // w2 should be drawn before w1 (w1 is on top)
-                }
-            }
+    private static void appendVisibleByZIndex(List<Widget> roots, List<Widget> out) {
+        List<LayeredWidget> layered = new ArrayList<>();
+        for (Widget root : roots) collectLayered(root, root.getZIndex(), layered);
+        layered.sort(Comparator.comparingInt(LayeredWidget::effectiveZIndex));
+        for (LayeredWidget entry : layered) {
+            if (entry.widget().isVisible()) out.add(entry.widget());
+        }
+    }
 
-            // 3. For siblings or widgets in different trees (of same top-level status), use
-            // Z-index.
-            return Integer.compare(w1.getZIndex(), w2.getZIndex());
-        };
+    private static void collectLayered(
+            Widget widget, int inheritedZIndex, List<LayeredWidget> out) {
+        int zIndex = Math.max(inheritedZIndex, widget.getZIndex());
+        out.add(new LayeredWidget(widget, zIndex));
+        for (Widget child : widget.getChildren()) collectLayered(child, zIndex, out);
     }
 
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!enabled) return;
         update(screen, mouseX, mouseY, deltaTicks);
 
-        // Get all visible widgets and sort them using the unified priority logic.
-        // The list is sorted from bottom-to-top.
-        List<Widget> widgetsToRender =
-                getStreamOfAllWidgets()
-                        .filter(Widget::isVisible)
-                        .sorted(getDrawingOrderComparator())
-                        .toList();
+        List<Widget> widgetsToRender = visibleWidgetsInDrawOrder();
 
         // Render widgets in order (bottom-to-top).
         for (Widget widget : widgetsToRender) {
@@ -235,8 +217,8 @@ public abstract class BaseOverlay {
                                 widget.width,
                                 widget.height,
                                 0xFF00FF00);
-                        context.drawText(
-                                mc.textRenderer,
+                        context.text(
+                                mc.font,
                                 widget.getId(),
                                 widget.x + 2,
                                 widget.y + 2,
@@ -252,7 +234,7 @@ public abstract class BaseOverlay {
         if (!hovered && draggingWidget == null) resetCursor();
     }
 
-    public void changeCursor(int cursorType) {
+    public void changeCursor(CursorType cursorType) {
         if (lastCursor != cursorType) {
             lastCursor = cursorType;
             CursorManager.setCursor(cursorType);
@@ -262,12 +244,7 @@ public abstract class BaseOverlay {
     public boolean onMouseClick(double mouseX, double mouseY, int action, double button) {
         if (!enabled) return false;
 
-        // 1. Get all visible widgets, sorted with the highest priority (topmost) widget last.
-        List<Widget> sortedWidgets =
-                getStreamOfAllWidgets()
-                        .filter(Widget::isVisible)
-                        .sorted(getDrawingOrderComparator())
-                        .toList();
+        List<Widget> sortedWidgets = visibleWidgetsInDrawOrder();
 
         // 2. Find the topmost widget under the cursor by iterating backwards.
         Widget targetWidget = null;
@@ -280,11 +257,11 @@ public abstract class BaseOverlay {
         }
 
         // 3. Handle the click event.
-        if (action == GLFW.GLFW_PRESS) {
+        if (action == InputConstants.PRESS) {
             // If a widget was clicked
             if (targetWidget != null) {
                 // Handle right-click drag
-                if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                     draggingWidget = targetWidget.getDeepestParent();
                     // Bring the entire tree to the front of its group (top-level or normal)
                     if (topLevelWidgets.contains(draggingWidget)) {
@@ -302,9 +279,7 @@ public abstract class BaseOverlay {
                 targetWidget.onMouseClick(mouseX, mouseY, button);
                 if (targetWidget instanceof Noisy) {
                     mc.getSoundManager()
-                            .play(
-                                    PositionedSoundInstance.master(
-                                            SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                            .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 }
                 return true; // Consume the event
             }
@@ -315,8 +290,8 @@ public abstract class BaseOverlay {
                     focusedWidget = null;
                 }
             }
-        } else if (action == GLFW.GLFW_RELEASE) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && draggingWidget != null) {
+        } else if (action == InputConstants.RELEASE) {
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT && draggingWidget != null) {
                 // Drag release is handled in update(), but we consume the event here
                 return true;
             }
@@ -355,9 +330,9 @@ public abstract class BaseOverlay {
     }
 
     public boolean onKey(int key, int scancode, int action, int modifiers) {
-        if (!enabled || action != GLFW.GLFW_PRESS) return false;
+        if (!enabled || action != InputConstants.PRESS) return false;
         if (focusedWidget instanceof Typeable typeable && focusedWidget.isVisible()) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 if (typeable.onKey(key, scancode, modifiers)) return true;
                 // If not handled, unfocus
                 focusedWidget.setFocused(false);
@@ -370,19 +345,19 @@ public abstract class BaseOverlay {
         if (lastDraggedWidget != null && lastDraggedWidget.isMovable()) {
             boolean moved = false;
             switch (key) {
-                case GLFW.GLFW_KEY_UP -> {
+                case InputConstants.KEY_UP -> {
                     lastDraggedWidget.move(0, -1);
                     moved = true;
                 }
-                case GLFW.GLFW_KEY_DOWN -> {
+                case InputConstants.KEY_DOWN -> {
                     lastDraggedWidget.move(0, 1);
                     moved = true;
                 }
-                case GLFW.GLFW_KEY_LEFT -> {
+                case InputConstants.KEY_LEFT -> {
                     lastDraggedWidget.move(-1, 0);
                     moved = true;
                 }
-                case GLFW.GLFW_KEY_RIGHT -> {
+                case InputConstants.KEY_RIGHT -> {
                     lastDraggedWidget.move(1, 0);
                     moved = true;
                 }
@@ -395,34 +370,16 @@ public abstract class BaseOverlay {
         return false;
     }
 
-    private Stream<Widget> getStreamOfAllWidgets() {
-        return Stream.concat(getAllWidgets().stream(), getAllTopLevelWidgets().stream());
-    }
-
-    // Helper to get all top-level widgets and their children
-    private List<Widget> getAllTopLevelWidgets() {
+    private List<Widget> collectAllWidgets() {
         List<Widget> all = new ArrayList<>();
-        for (Widget widget : topLevelWidgets) {
-            all.add(widget);
-            addAllChildren(widget, all);
-        }
+        for (Widget widget : widgets) collectTree(widget, all);
+        for (Widget widget : topLevelWidgets) collectTree(widget, all);
         return all;
     }
 
-    private List<Widget> getAllWidgets() {
-        List<Widget> all = new ArrayList<>();
-        for (Widget widget : widgets) {
-            all.add(widget);
-            addAllChildren(widget, all);
-        }
-        return all;
-    }
-
-    private void addAllChildren(Widget parent, List<Widget> all) {
-        for (Widget child : parent.getChildren()) {
-            all.add(child);
-            addAllChildren(child, all);
-        }
+    private static void collectTree(Widget widget, List<Widget> out) {
+        out.add(widget);
+        for (Widget child : widget.getChildren()) collectTree(child, out);
     }
 
     public void addWidget(Widget widget) {

@@ -10,10 +10,10 @@ import com.mrbreaknfix.ui_utils.gui.ScreenOverlay;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ButtonWidget;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ScrollPanelWidget;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 
 public record ButtonRow(String name, String description, Runnable action, int buttonWidth)
         implements SettingRow {
@@ -27,17 +27,23 @@ public record ButtonRow(String name, String description, Runnable action, int bu
             int width,
             ScrollPanelWidget panel,
             ScreenOverlay overlay,
-            TextRenderer textRenderer,
+            Font textRenderer,
             ColorPickerOpener opener) {
         panel.addContent(
-                new LabelWidget("label_" + name, 0, y + 2, Text.of(name), Colors.WHITE, false));
+                new LabelWidget(
+                        "label_" + name,
+                        0,
+                        y + 2,
+                        Component.nullToEmpty(name),
+                        CommonColors.WHITE,
+                        false));
         if (description != null && !description.isEmpty()) {
             panel.addContent(
                     new LabelWidget(
                             "desc_" + name,
                             0,
                             y + 12,
-                            Text.literal(description).formatted(Formatting.ITALIC),
+                            Component.literal(description).withStyle(ChatFormatting.ITALIC),
                             GuiTheme.TEXT_SECONDARY,
                             false));
         }

@@ -9,9 +9,10 @@ import com.mrbreaknfix.ui_utils.gui.ScreenOverlay;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ScrollPanelWidget;
 import com.mrbreaknfix.ui_utils.utils.Browse;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 
 public record LinkRow(String uri) implements SettingRow {
 
@@ -21,11 +22,11 @@ public record LinkRow(String uri) implements SettingRow {
             int width,
             ScrollPanelWidget panel,
             ScreenOverlay overlay,
-            TextRenderer textRenderer,
+            Font textRenderer,
             ColorPickerOpener opener) {
-        Text linkText = Text.literal(uri).formatted(Formatting.UNDERLINE);
-        Integer aquaVal = Formatting.AQUA.getColorValue();
-        Integer yellowVal = Formatting.YELLOW.getColorValue();
+        Component linkText = Component.literal(uri).withStyle(ChatFormatting.UNDERLINE);
+        Integer aquaVal = TextColor.fromLegacyFormat(ChatFormatting.AQUA).getValue();
+        Integer yellowVal = TextColor.fromLegacyFormat(ChatFormatting.YELLOW).getValue();
         int baseColor = (aquaVal != null ? aquaVal : 0x55FFFF) | 0xFF000000;
         int hoverColor = (yellowVal != null ? yellowVal : 0xFFFF55) | 0xFF000000;
         Runnable openAction = () -> Browse.openLink(uri);

@@ -5,8 +5,11 @@
  */
 package com.mrbreaknfix.ui_utils.mixin;
 
-import net.minecraft.client.Keyboard;
-import net.minecraft.client.input.CharInput;
+import com.mojang.blaze3d.platform.InputConstants;
+
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.CharacterEvent;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,11 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.overlay;
 
-@Mixin(Keyboard.class)
+@Mixin(KeyboardHandler.class)
 public abstract class KeyboardMixin {
 
-    @Inject(at = @At("HEAD"), method = "onChar", cancellable = true)
-    private void onChar(long window, CharInput input, CallbackInfo ci) {
-        if (overlay.onChar((char) input.codepoint(), input.modifiers())) ci.cancel();
+    @Inject(at = @At("HEAD"), method = "charTyped", cancellable = true)
+    private void onChar(long window, CharacterEvent input, CallbackInfo ci) {
+        if (overlay.onChar(
+                (char) input.codepoint(),
+                Minecraft.getInstance().hasShiftDown() ? InputConstants.MOD_SHIFT : 0)) ci.cancel();
     }
 }

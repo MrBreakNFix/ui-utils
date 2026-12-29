@@ -8,52 +8,64 @@ package com.mrbreaknfix.ui_utils.mixin;
 import java.util.concurrent.CompletableFuture;
 
 import com.mojang.authlib.minecraft.UserApiService;
-import com.mojang.authlib.yggdrasil.ProfileResult;
+import com.mojang.authlib.services.ProfileResult;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.SocialInteractionsManager;
-import net.minecraft.client.session.ProfileKeys;
-import net.minecraft.client.session.Session;
-import net.minecraft.client.session.report.AbuseReportContext;
-import net.minecraft.client.texture.PlayerSkinProvider;
-import net.minecraft.util.ApiServices;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
+import net.minecraft.client.gui.screens.social.PlayerSocialManager;
+import net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler;
+import net.minecraft.client.multiplayer.ProfileKeyPairManager;
+import net.minecraft.client.multiplayer.chat.report.ReportingContext;
+import net.minecraft.client.resources.SkinManager;
+import net.minecraft.server.Services;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(MinecraftClient.class)
+@Mixin(Minecraft.class)
 public interface MinecraftClientAccessor {
 
     @Mutable
-    @Accessor("session")
-    void setSession(Session session);
+    @Accessor("user")
+    void setSession(User session);
 
     @Mutable
-    @Accessor("profileKeys")
-    void setProfileKeys(ProfileKeys keys);
+    @Accessor("profileKeyPairManager")
+    void setProfileKeys(ProfileKeyPairManager keys);
 
     @Mutable
     @Accessor("userApiService")
     void setUserApiService(UserApiService apiService);
 
     @Mutable
-    @Accessor("skinProvider")
-    void setSkinProvider(PlayerSkinProvider skinProvider);
+    @Accessor("skinManager")
+    void setSkinProvider(SkinManager skinProvider);
 
     @Mutable
-    @Accessor("socialInteractionsManager")
-    void setSocialInteractionsManager(SocialInteractionsManager socialInteractionsManager);
+    @Accessor("playerSocialManager")
+    void setSocialInteractionsManager(PlayerSocialManager socialInteractionsManager);
+
+    @Accessor("remoteFriendListUpdateHandler")
+    RemoteFriendListUpdateHandler getRemoteFriendListUpdateHandler();
 
     @Mutable
-    @Accessor("abuseReportContext")
-    void setAbuseReportContext(AbuseReportContext abuseReportContext);
+    @Accessor("remoteFriendListUpdateHandler")
+    void setRemoteFriendListUpdateHandler(RemoteFriendListUpdateHandler handler);
 
     @Mutable
-    @Accessor("gameProfileFuture")
+    @Accessor("reportingContext")
+    void setAbuseReportContext(ReportingContext abuseReportContext);
+
+    @Mutable
+    @Accessor("profileFuture")
     void setGameProfileFuture(CompletableFuture<ProfileResult> future);
 
     @Mutable
-    @Accessor("apiServices")
-    void setApiServices(ApiServices apiServices);
+    @Accessor("userPropertiesFuture")
+    void setUserPropertiesFuture(CompletableFuture<UserApiService.UserProperties> future);
+
+    @Mutable
+    @Accessor("services")
+    void setApiServices(Services apiServices);
 }

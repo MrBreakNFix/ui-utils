@@ -20,9 +20,9 @@ import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 import com.mrbreaknfix.ui_utils.command.CommandSystem;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 public class InCommand extends BaseCommand {
 
@@ -49,21 +49,24 @@ public class InCommand extends BaseCommand {
                     new TimerTask() {
                         @Override
                         public void run() {
-                            MinecraftClient mc = MinecraftClient.getInstance();
+                            Minecraft mc = Minecraft.getInstance();
                             mc.execute(
                                     () -> {
-                                        Text feedback =
-                                                Text.literal("[IN] ")
-                                                        .formatted(Formatting.GOLD)
+                                        Component feedback =
+                                                Component.literal("[IN] ")
+                                                        .withStyle(ChatFormatting.GOLD)
                                                         .append(
-                                                                Text.literal("Executing: ")
-                                                                        .formatted(Formatting.GRAY))
+                                                                Component.literal("Executing: ")
+                                                                        .withStyle(
+                                                                                ChatFormatting
+                                                                                        .GRAY))
                                                         .append(
-                                                                Text.literal(commandToRun)
-                                                                        .formatted(
-                                                                                Formatting.WHITE));
+                                                                Component.literal(commandToRun)
+                                                                        .withStyle(
+                                                                                ChatFormatting
+                                                                                        .WHITE));
                                         if (mc.player != null) {
-                                            mc.player.sendMessage(feedback, false);
+                                            mc.player.sendSystemMessage(feedback);
                                         }
 
                                         List<CommandResult<?>> results =

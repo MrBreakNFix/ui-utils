@@ -13,7 +13,7 @@ import com.mrbreaknfix.ui_utils.command.ArgumentNode;
 import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 
-import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
+import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -23,16 +23,16 @@ public class RPackCommand extends BaseCommand {
     protected CommandResult<?> executeParsed(List<Object> parsedArgs) {
         String action = parsedArgs.getFirst().toString().toLowerCase();
 
-        if (mc.getNetworkHandler() == null) {
+        if (mc.getConnection() == null) {
             return CommandResult.of(false, "You are not connected to a server.");
         }
 
-        ResourcePackStatusC2SPacket.Status status =
+        ServerboundResourcePackPacket.Action status =
                 switch (action) {
-                    case "accepted" -> ResourcePackStatusC2SPacket.Status.ACCEPTED;
-                    case "loaded" -> ResourcePackStatusC2SPacket.Status.SUCCESSFULLY_LOADED;
-                    case "declined" -> ResourcePackStatusC2SPacket.Status.DECLINED;
-                    case "failed" -> ResourcePackStatusC2SPacket.Status.FAILED_DOWNLOAD;
+                    case "accepted" -> ServerboundResourcePackPacket.Action.ACCEPTED;
+                    case "loaded" -> ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED;
+                    case "declined" -> ServerboundResourcePackPacket.Action.DECLINED;
+                    case "failed" -> ServerboundResourcePackPacket.Action.FAILED_DOWNLOAD;
                     default -> null;
                 };
 
@@ -40,8 +40,8 @@ public class RPackCommand extends BaseCommand {
             return CommandResult.of(false, "Invalid resource pack status specified.");
         }
 
-        UUID playerUuid = Objects.requireNonNull(mc.getSession().getUuidOrNull());
-        mc.getNetworkHandler().sendPacket(new ResourcePackStatusC2SPacket(playerUuid, status));
+        UUID playerUuid = Objects.requireNonNull(mc.getUser().getProfileId());
+        mc.getConnection().send(new ServerboundResourcePackPacket(playerUuid, status));
 
         return CommandResult.of(true, "Sent resource pack status packet: " + status.name());
     }

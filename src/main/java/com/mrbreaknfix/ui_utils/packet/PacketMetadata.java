@@ -7,7 +7,7 @@ package com.mrbreaknfix.ui_utils.packet;
 
 import java.lang.reflect.Constructor;
 
-import net.minecraft.network.packet.Packet;
+import net.minecraft.network.protocol.Packet;
 
 public final class PacketMetadata {
 

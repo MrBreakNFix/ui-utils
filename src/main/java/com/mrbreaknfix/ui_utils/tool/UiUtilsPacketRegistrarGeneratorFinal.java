@@ -25,15 +25,8 @@ import java.util.stream.Collectors;
 public class UiUtilsPacketRegistrarGeneratorFinal {
 
     private static final String GENERATED_CLASS_NAME = "GeneratedPacketRegistry";
-    private static final List<String> TARGET_PACKAGES =
-            List.of(
-                    "net/minecraft/network/packet/c2s/play",
-                    "net/minecraft/network/packet/c2s/common",
-                    "net/minecraft/network/packet/c2s/config",
-                    "net/minecraft/network/packet/c2s/query",
-                    "net/minecraft/network/packet/c2s/login",
-                    "net/minecraft/network/packet/c2s/handshake",
-                    "net/minecraft/network/packet/c2s/status");
+    private static final String PROTOCOL_PACKAGE = "net/minecraft/network/protocol/";
+    private static final Set<String> EXTRA_SERVERBOUND_PACKETS = Set.of("ClientIntentionPacket");
 
     private record PacketData(
             String key, Class<?> packetClass, List<ParamData> params, Constructor<?> constructor) {}
@@ -85,15 +78,14 @@ public class UiUtilsPacketRegistrarGeneratorFinal {
         try (JarFile jarFile = new JarFile(jarPath.toFile())) {
             for (JarEntry entry : Collections.list(jarFile.entries())) {
                 String name = entry.getName();
-                if (!name.endsWith(".class")
-                        || TARGET_PACKAGES.stream().noneMatch(name::startsWith)) continue;
+                if (!name.endsWith(".class") || !name.startsWith(PROTOCOL_PACKAGE)) continue;
 
                 String internalClassName = name.replace('/', '.').substring(0, name.length() - 6);
                 try {
                     // Load the class using the full classpath. This will find 'fastutil' etc.
                     Class<?> clazz = Class.forName(internalClassName, false, classLoader);
 
-                    if (internalClassName.contains("C2SPacket")
+                    if (isServerboundPacket(clazz, classLoader)
                             && !clazz.isInterface()
                             && !clazz.isEnum()
                             && !Modifier.isAbstract(clazz.getModifiers())) {
@@ -140,6 +132,17 @@ public class UiUtilsPacketRegistrarGeneratorFinal {
         return new ArrayList<>(packetDataMap.values());
     }
 
+    private static boolean isServerboundPacket(Class<?> clazz, ClassLoader classLoader)
+            throws ClassNotFoundException {
+        Class<?> packetInterface =
+                Class.forName("net.minecraft.network.protocol.Packet", false, classLoader);
+        String outerName = clazz.getName().substring(clazz.getName().lastIndexOf('.') + 1);
+        outerName = outerName.split("\\$")[0];
+        return packetInterface.isAssignableFrom(clazz)
+                && (outerName.startsWith("Serverbound")
+                        || EXTRA_SERVERBOUND_PACKETS.contains(outerName));
+    }
+
     private static String generateJavaClass(List<PacketData> allPacketData, String packageName) {
         StringBuilder sb = new StringBuilder();
         Set<String> imports =
@@ -147,7 +150,7 @@ public class UiUtilsPacketRegistrarGeneratorFinal {
                         List.of(
                                 "java.lang.reflect.Constructor",
                                 "java.util.function.Consumer",
-                                "net.minecraft.network.packet.Packet"));
+                                "net.minecraft.network.protocol.Packet"));
 
         for (PacketData data : allPacketData) {
             getTopLevelClassNameForImport(data.packetClass.getName()).ifPresent(imports::add);
@@ -227,11 +230,11 @@ public class UiUtilsPacketRegistrarGeneratorFinal {
 
     private static String generatePacketKey(Class<?> clazz) {
         String pkgName = clazz.getPackageName();
-        String pkgAbbr =
-                pkgName.contains(".c2s.")
-                        ? pkgName.substring(pkgName.indexOf(".c2s.") + 5)
-                        : pkgName.substring(pkgName.lastIndexOf('.') + 1);
-        String className = getSourceCodeTypeName(clazz).replace("C2SPacket", "");
+        String pkgAbbr = pkgName.substring(pkgName.lastIndexOf('.') + 1);
+        String className =
+                getSourceCodeTypeName(clazz)
+                        .replaceFirst("^Serverbound", "")
+                        .replaceAll("Packet(?=\\.|$)", "");
         String snakeCaseName = className.replaceAll("([a-z])([A-Z]+)", "$1_$2").toLowerCase();
         return pkgAbbr + "." + snakeCaseName;
     }
@@ -247,16 +250,16 @@ public class UiUtilsPacketRegistrarGeneratorFinal {
 
     private static boolean isUserProvided(Class<?> type) {
         String name = type.getName();
-        return !(name.equals("net.minecraft.item.ItemStack")
+        return !(name.equals("net.minecraft.world.item.ItemStack")
                 || name.startsWith("it.unimi.dsi.fastutil")
-                || name.equals("net.minecraft.util.hit.BlockHitResult"));
+                || name.equals("net.minecraft.world.phys.BlockHitResult"));
     }
 
     private static String getSimpleTypeName(Class<?> type) {
         if (!isUserProvided(type)) return type.getSimpleName() + "(auto)";
         String name = type.getName();
-        if (name.equals("net.minecraft.util.math.BlockPos")) return "BlockPos(x y z)";
-        if (name.equals("net.minecraft.util.math.Vec3d")) return "Vec3d(x y z)";
+        if (name.equals("net.minecraft.core.BlockPos")) return "BlockPos(x y z)";
+        if (name.equals("net.minecraft.world.phys.Vec3")) return "Vec3d(x y z)";
         return type.getSimpleName();
     }
 

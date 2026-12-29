@@ -14,13 +14,13 @@ import com.mrbreaknfix.ui_utils.command.block.blueprint.CodeGenerator;
 import com.mrbreaknfix.ui_utils.command.block.blueprint.Input;
 import com.mrbreaknfix.ui_utils.command.block.blueprint.ToolboxCategory;
 
-import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
+import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 
 public class RPackBlockProvider implements IBlockProvider {
     @Override
     public List<BlockBlueprint> getBlockBlueprints() {
         String[][] statuses =
-                Arrays.stream(ResourcePackStatusC2SPacket.Status.values())
+                Arrays.stream(ServerboundResourcePackPacket.Action.values())
                         .map(
                                 status -> {
                                     String name = status.name().toLowerCase().replace("_", " ");

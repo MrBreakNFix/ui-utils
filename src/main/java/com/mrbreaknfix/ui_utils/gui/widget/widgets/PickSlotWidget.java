@@ -5,19 +5,24 @@
  */
 package com.mrbreaknfix.ui_utils.gui.widget.widgets;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.gui.widget.HandCursor;
 import com.mrbreaknfix.ui_utils.gui.widget.Noisy;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.slotManager;
 
 public class PickSlotWidget extends Widget implements HandCursor, Noisy {
+    private static final Identifier ACTIVE_TEXTURE =
+            Identifier.fromNamespaceAndPath("ui_utils", "pickslot_active.png");
+    private static final Identifier INACTIVE_TEXTURE =
+            Identifier.fromNamespaceAndPath("ui_utils", "pickslot_inactive.png");
     private final SlotManagerWidget parent;
     private boolean picking;
     private boolean disabled;
@@ -36,7 +41,11 @@ public class PickSlotWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         if (slotManager.shouldStopPicking()) {
@@ -46,11 +55,9 @@ public class PickSlotWidget extends Widget implements HandCursor, Noisy {
         }
         slotManager.setPicking(picking);
 
-        Identifier activeId = Identifier.of("ui_utils", "pickslot_active.png");
-        Identifier inactiveId = Identifier.of("ui_utils", "pickslot_inactive.png");
-        context.drawTexture(
+        context.blit(
                 RenderPipelines.GUI_TEXTURED,
-                picking ? activeId : inactiveId,
+                picking ? ACTIVE_TEXTURE : INACTIVE_TEXTURE,
                 x,
                 y,
                 0,
@@ -65,7 +72,7 @@ public class PickSlotWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void onMouseClick(double mouseX, double mouseY, double button) {
-        if (!isVisible() || button != 0) return;
+        if (!isVisible() || button != InputConstants.MOUSE_BUTTON_LEFT) return;
 
         if (disabled) {
             parent.slotIDInputWidget.clearInput();

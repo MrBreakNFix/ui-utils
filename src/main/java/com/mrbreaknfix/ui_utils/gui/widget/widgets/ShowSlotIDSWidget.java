@@ -11,10 +11,10 @@ import com.mrbreaknfix.ui_utils.gui.widget.HandCursor;
 import com.mrbreaknfix.ui_utils.gui.widget.Noisy;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.slotManager;
 
@@ -28,10 +28,14 @@ public class ShowSlotIDSWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
-        Identifier activeId = Identifier.of(UiUtils.MOD_ID, "hide_ids.png");
-        Identifier inactiveId = Identifier.of(UiUtils.MOD_ID, "show_ids.png");
-        context.drawTexture(
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
+        Identifier activeId = Identifier.fromNamespaceAndPath(UiUtils.MOD_ID, "hide_ids.png");
+        Identifier inactiveId = Identifier.fromNamespaceAndPath(UiUtils.MOD_ID, "show_ids.png");
+        context.blit(
                 RenderPipelines.GUI_TEXTURED,
                 active ? activeId : inactiveId,
                 x,

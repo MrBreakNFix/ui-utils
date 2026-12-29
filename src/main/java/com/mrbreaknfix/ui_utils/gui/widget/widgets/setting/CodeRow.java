@@ -10,7 +10,7 @@ import com.mrbreaknfix.ui_utils.gui.widget.widgets.ButtonWidget;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ScrollPanelWidget;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.TextInputWidget;
 
-import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.Font;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -22,7 +22,7 @@ public record CodeRow(String code) implements SettingRow {
             int width,
             ScrollPanelWidget panel,
             ScreenOverlay overlay,
-            TextRenderer textRenderer,
+            Font textRenderer,
             ColorPickerOpener opener) {
         TextInputWidget codeInput =
                 new TextInputWidget("auth_code_display", 5, y, width - 95, 25, overlay);
@@ -32,7 +32,7 @@ public record CodeRow(String code) implements SettingRow {
 
         ButtonWidget copyButton =
                 new ButtonWidget("auth_copy_code", "Copy Code", width - 85, y, 80, 20, overlay);
-        copyButton.setOnClick(() -> mc.keyboard.setClipboard(this.code));
+        copyButton.setOnClick(() -> mc.keyboardHandler.setClipboard(this.code));
         panel.addContent(copyButton);
     }
 

@@ -5,9 +5,9 @@
  */
 package com.mrbreaknfix.ui_utils.utils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -40,8 +40,8 @@ public class ScreenCommandSlotManager {
         shouldDrawIds = should;
     }
 
-    public static void drawHighlightOnSlot(DrawContext context, Slot slot) {
-        if (shouldRenderHighlight && slot.id == highlightedSlotId) {
+    public static void drawHighlightOnSlot(GuiGraphicsExtractor context, Slot slot) {
+        if (shouldRenderHighlight && slot.index == highlightedSlotId) {
             context.fill(
                     slot.x,
                     slot.y,
@@ -51,11 +51,10 @@ public class ScreenCommandSlotManager {
         }
     }
 
-    public static void drawSlotId(DrawContext context, Slot slot) {
+    public static void drawSlotId(GuiGraphicsExtractor context, Slot slot) {
         if (shouldDrawIds) {
-            String idStr = String.valueOf(slot.id);
-            context.drawTextWithShadow(
-                    mc.textRenderer, Text.literal(idStr), slot.x, slot.y, 0xFFFFFFFF);
+            String idStr = String.valueOf(slot.index);
+            context.text(mc.font, Component.literal(idStr), slot.x, slot.y, 0xFFFFFFFF);
         }
     }
 }

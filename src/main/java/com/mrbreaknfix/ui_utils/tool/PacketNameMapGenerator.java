@@ -5,52 +5,45 @@
  */
 package com.mrbreaknfix.ui_utils.tool;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.*;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.Collections;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.regex.Pattern;
 
 /**
- * A build tool to generate a class with a mapping from intermediary to named packet names. It works
- * by parsing the local tiny-mappings file provided by Fabric Loom.
+ * A build tool to generate a class with the display names of all serverbound packets. It works by
+ * scanning the unobfuscated Minecraft JAR provided by Fabric Loom.
  *
  * @author MrBreakNFix
  */
 public class PacketNameMapGenerator {
 
     private static final String GENERATED_CLASS_NAME = "PacketNameUtil";
-    private static final List<String> TARGET_PACKAGES =
-            List.of(
-                    "net/minecraft/network/packet/c2s/play/",
-                    "net/minecraft/network/packet/c2s/common/",
-                    "net/minecraft/network/packet/c2s/config/",
-                    "net/minecraft/network/packet/c2s/query/",
-                    "net/minecraft/network/packet/c2s/login/",
-                    "net/minecraft/network/packet/c2s/handshake/",
-                    "net/minecraft/network/packet/c2s/status/");
+    private static final String PROTOCOL_PACKAGE = "net/minecraft/network/protocol/";
+    private static final Set<String> EXTRA_SERVERBOUND_PACKETS = Set.of("ClientIntentionPacket");
+    private static final Pattern ANONYMOUS_CLASS = Pattern.compile(".*\\$\\d+.*");
 
     public static void main(String[] args) {
         if (args.length < 2) {
-            System.err.println(
-                    "Usage: java PacketNameMapGenerator <output_dir> <mappings_file_path>");
+            System.err.println("Usage: java PacketNameMapGenerator <output_dir> <minecraft_jar>");
             System.exit(1);
         }
 
         try {
             Path targetDir = Path.of(args[0]);
-            Path mappingsFile = Path.of(args[1]);
+            Path minecraftJar = Path.of(args[1]);
             String packageName = "com.mrbreaknfix.ui_utils.packet";
 
             System.out.println("--- Packet Name Map Generator (Gradle Task) ---");
             System.out.println("Output Directory: " + targetDir);
-            System.out.println("Mappings File: " + mappingsFile);
+            System.out.println("Minecraft JAR: " + minecraftJar);
 
-            Map<String, String> packetMap = parseMappings(mappingsFile);
-            String generatedCode = generateJavaClass(packetMap, packageName);
+            Set<String> packetNames = scanPacketNames(minecraftJar);
+            String generatedCode = generateJavaClass(packetNames, packageName);
             saveGeneratedFile(targetDir, generatedCode);
 
         } catch (Exception e) {
@@ -61,79 +54,41 @@ public class PacketNameMapGenerator {
         }
     }
 
-    private static Map<String, String> parseMappings(Path mappingsJarFile) throws IOException {
-        System.out.println("Parsing mappings file: " + mappingsJarFile.getFileName());
-        Map<String, String> packetMap = new TreeMap<>();
+    private static Set<String> scanPacketNames(Path minecraftJar) throws IOException {
+        System.out.println("Scanning JAR: " + minecraftJar.getFileName());
+        Set<String> packetNames = new TreeSet<>();
 
-        URI jarUri = URI.create("jar:" + mappingsJarFile.toUri());
+        try (JarFile jarFile = new JarFile(minecraftJar.toFile())) {
+            for (JarEntry entry : Collections.list(jarFile.entries())) {
+                String name = entry.getName();
+                if (!name.startsWith(PROTOCOL_PACKAGE) || !name.endsWith(".class")) continue;
 
-        try (FileSystem jarFileSystem = FileSystems.newFileSystem(jarUri, Map.of())) {
-            Path mappingsPathInJar = jarFileSystem.getPath("mappings/mappings.tiny");
+                String binaryName =
+                        name.substring(
+                                name.lastIndexOf('/') + 1, name.length() - ".class".length());
+                if (ANONYMOUS_CLASS.matcher(binaryName).matches()) continue;
 
-            if (!Files.exists(mappingsPathInJar)) {
-                throw new IOException(
-                        "Could not find 'mappings/mappings.tiny' inside " + mappingsJarFile);
-            }
-
-            try (BufferedReader reader = Files.newBufferedReader(mappingsPathInJar)) {
-                String header = reader.readLine();
-                if (header == null || !header.startsWith("tiny\t")) {
-                    throw new IOException("Invalid or empty mappings file.");
+                String outerName = binaryName.split("\\$")[0];
+                if (outerName.startsWith("Serverbound")
+                        || EXTRA_SERVERBOUND_PACKETS.contains(outerName)) {
+                    packetNames.add(toDisplayName(binaryName));
                 }
-
-                List<String> namespaces = Arrays.asList(header.split("\t"));
-                int intermediaryIndex = namespaces.indexOf("intermediary");
-                int namedIndex = namespaces.indexOf("named");
-
-                if (intermediaryIndex == -1 || namedIndex == -1) {
-                    throw new IOException(
-                            "Mappings file header is missing 'intermediary' or 'named' namespace: "
-                                    + header);
-                }
-
-                // Index:      0   1  2      3             4
-                // Data for a class mapping looks like: c <intermediary> <named>
-                // So the data column for the namespace at header index `i` is `i - 2`.
-                final int intermediaryDataIndex = intermediaryIndex - 2;
-                final int namedDataIndex = namedIndex - 2;
-
-                System.out.println(
-                        "Detected mapping columns: Intermediary at data index "
-                                + intermediaryDataIndex
-                                + ", Named at data index "
-                                + namedDataIndex);
-
-                reader.lines()
-                        .filter(line -> line.startsWith("c\t"))
-                        .forEach(
-                                line -> {
-                                    String[] parts = line.split("\t");
-                                    if (parts.length
-                                            <= Math.max(intermediaryDataIndex, namedDataIndex))
-                                        return;
-
-                                    String namedName = parts[namedDataIndex];
-                                    if (TARGET_PACKAGES.stream().anyMatch(namedName::startsWith)) {
-                                        String intermediaryName = parts[intermediaryDataIndex];
-                                        String simpleIntermediary =
-                                                getSimpleClassName(intermediaryName);
-                                        String simpleNamed = getSimpleClassName(namedName);
-                                        packetMap.put(simpleIntermediary, simpleNamed);
-                                    }
-                                });
             }
         }
-        System.out.println("Parsing complete. Found " + packetMap.size() + " C2S packet mappings.");
-        if (packetMap.isEmpty()) {
+
+        System.out.println("Scan complete. Found " + packetNames.size() + " C2S packet names.");
+        if (packetNames.isEmpty()) {
             System.err.println(
-                    "WARNING: No packet mappings were found. The generated file will be empty. Check TARGET_PACKAGES if this is unexpected.");
+                    "WARNING: No packet names were found. The generated file will be empty. Check PROTOCOL_PACKAGE if this is unexpected.");
         }
-        return packetMap;
+        return packetNames;
     }
 
-    private static String getSimpleClassName(String fullPath) {
-        int lastSlash = fullPath.lastIndexOf('/');
-        return (lastSlash == -1) ? fullPath : fullPath.substring(lastSlash + 1);
+    private static String toDisplayName(String binaryName) {
+        return binaryName
+                .replaceFirst("^Serverbound", "")
+                .replaceAll("Packet(?=\\$|$)", "")
+                .replace('$', '.');
     }
 
     private static void saveGeneratedFile(Path saveDir, String content) throws IOException {
@@ -146,47 +101,32 @@ public class PacketNameMapGenerator {
         System.out.println("SUCCESS: File saved to: " + outputFile.toAbsolutePath());
     }
 
-    private static String generateJavaClass(Map<String, String> packetMap, String packageName) {
+    private static String generateJavaClass(Set<String> packetNames, String packageName) {
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("package %s;\n\n", packageName));
-        sb.append("import net.minecraft.network.packet.Packet;\n\n");
-        sb.append("import java.util.HashMap;\n");
-        sb.append("import java.util.List;\n");
-        sb.append("import java.util.Map;\n");
-        sb.append("import java.util.stream.Collectors;\n\n");
+        sb.append("import net.minecraft.network.protocol.Packet;\n\n");
+        sb.append("import java.util.List;\n\n");
         sb.append("/**\n * Auto-generated by PacketNameMapGenerator. DO NOT EDIT.\n */\n");
         sb.append(String.format("public final class %s {\n", GENERATED_CLASS_NAME));
-        sb.append("    private static final Map<String, String> PACKET_MAP = new HashMap<>();\n");
-        sb.append("    private static List<String> packetNameCache = null;\n\n");
+        sb.append("    private static final List<String> PACKET_NAMES = List.of(\n");
+        sb.append(
+                String.join(
+                        ",\n",
+                        packetNames.stream()
+                                .map(name -> String.format("            \"%s\"", name))
+                                .toList()));
+        sb.append(");\n\n");
         sb.append("    public static String getPacketName(Packet<?> packet) {\n");
         sb.append("        String rawClassName = packet.getClass().getName();\n");
         sb.append(
-                "        String simpleName = rawClassName.substring(rawClassName.lastIndexOf('.') + 1);\n");
-        sb.append("        String mappedName = PACKET_MAP.get(simpleName);\n");
-        sb.append("        if (mappedName != null) {\n");
-        sb.append(
-                "            return mappedName.replace(\"C2SPacket\", \"\").replace('$', '.');\n");
-        sb.append("        }\n");
-        sb.append("        return simpleName.replace(\"C2SPacket\", \"\").replace('$', '.');\n");
+                "        String binaryName = rawClassName.substring(rawClassName.lastIndexOf('.') + 1);\n");
+        sb.append("        return binaryName\n");
+        sb.append("                .replaceFirst(\"^Serverbound\", \"\")\n");
+        sb.append("                .replaceAll(\"Packet(?=\\\\$|$)\", \"\")\n");
+        sb.append("                .replace('$', '.');\n");
         sb.append("    }\n\n");
         sb.append("    public static List<String> getAllPacketNames() {\n");
-        sb.append("        if (packetNameCache == null) {\n");
-        sb.append("            packetNameCache = PACKET_MAP.values().stream()\n");
-        sb.append(
-                "                    .map(name -> name.replace(\"C2SPacket\", \"\").replace('$', '.'))\n");
-        sb.append("                    .distinct()\n");
-        sb.append("                    .sorted()\n");
-        sb.append("                    .collect(Collectors.toList());\n");
-        sb.append("        }\n");
-        sb.append("        return packetNameCache;\n");
-        sb.append("    }\n\n");
-        sb.append("    static {\n");
-        for (Map.Entry<String, String> entry : packetMap.entrySet()) {
-            sb.append(
-                    String.format(
-                            "        PACKET_MAP.put(\"%s\", \"%s\");\n",
-                            entry.getKey(), entry.getValue()));
-        }
+        sb.append("        return PACKET_NAMES;\n");
         sb.append("    }\n");
         sb.append("}\n");
         return sb.toString();

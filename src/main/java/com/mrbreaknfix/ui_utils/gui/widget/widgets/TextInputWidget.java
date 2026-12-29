@@ -7,16 +7,15 @@ package com.mrbreaknfix.ui_utils.gui.widget.widgets;
 
 import java.util.function.Function;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.widget.Typeable;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -40,7 +39,7 @@ public class TextInputWidget extends Widget implements Typeable {
 
     @Override
     public void onMouseClick(double mouseX, double mouseY, double button) {
-        if (button == 0 && isMouseOver(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(mouseX, mouseY)) {
             setFocused(true);
             draggingSelection = true;
             int textX = x + GuiTheme.PADDING;
@@ -53,7 +52,7 @@ public class TextInputWidget extends Widget implements Typeable {
 
     @Override
     public void onMouseRelease(double mouseX, double mouseY, double button) {
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             draggingSelection = false;
         }
     }
@@ -80,7 +79,11 @@ public class TextInputWidget extends Widget implements Typeable {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         int borderColor =
@@ -97,20 +100,14 @@ public class TextInputWidget extends Widget implements Typeable {
         int textColor = isPlaceholder ? GuiTheme.TEXT_PLACEHOLDER : GuiTheme.TEXT_PRIMARY;
 
         int textX = x + GuiTheme.PADDING;
-        int textY = y + (height - mc.textRenderer.fontHeight) / 2 + 1;
+        int textY = y + (height - mc.font.lineHeight) / 2 + 1;
 
         // selection
         if (isFocused() && hasSelection()) {
             int selStart = Math.min(selectionStart, selectionEnd);
             int selEnd = Math.max(selectionStart, selectionEnd);
-            int selX1 =
-                    textX
-                            + screen.getTextRenderer().getWidth(input.substring(0, selStart))
-                            - scrollOffset;
-            int selX2 =
-                    textX
-                            + screen.getTextRenderer().getWidth(input.substring(0, selEnd))
-                            - scrollOffset;
+            int selX1 = textX + screen.getFont().width(input.substring(0, selStart)) - scrollOffset;
+            int selX2 = textX + screen.getFont().width(input.substring(0, selEnd)) - scrollOffset;
 
             context.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
             context.fill(selX1, textY - 1, selX2, textY + 9, GuiTheme.TEXT_INPUT_SELECTION);
@@ -119,25 +116,19 @@ public class TextInputWidget extends Widget implements Typeable {
 
         // text
         context.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
-        context.drawText(
-                screen.getTextRenderer(),
-                textToRender,
-                textX - scrollOffset,
-                textY,
-                textColor,
-                false);
+        context.text(screen.getFont(), textToRender, textX - scrollOffset, textY, textColor, false);
         context.disableScissor();
 
         // cursor if editable
         if (isFocused() && showCursor && editable) {
-            int cursorPixelPos = screen.getTextRenderer().getWidth(input.substring(0, cursorPos));
+            int cursorPixelPos = screen.getFont().width(input.substring(0, cursorPos));
             int cursorX = textX + cursorPixelPos - scrollOffset;
             context.fill(cursorX, textY - 1, cursorX + 1, textY + 9, GuiTheme.TEXT_PRIMARY);
         }
     }
 
     private void adjustScroll() {
-        int cursorPixelPos = mc.textRenderer.getWidth(input.substring(0, cursorPos));
+        int cursorPixelPos = mc.font.width(input.substring(0, cursorPos));
         int visibleWidth = width - (GuiTheme.PADDING * 2);
 
         if (cursorPixelPos - scrollOffset > visibleWidth) {
@@ -146,7 +137,7 @@ public class TextInputWidget extends Widget implements Typeable {
             scrollOffset = cursorPixelPos;
         }
 
-        int maxScroll = Math.max(0, mc.textRenderer.getWidth(input) - visibleWidth);
+        int maxScroll = Math.max(0, mc.font.width(input) - visibleWidth);
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
     }
 
@@ -177,31 +168,31 @@ public class TextInputWidget extends Widget implements Typeable {
     public boolean onKey(int key, int scan, int modifiers) {
         if (!isFocused()) return false;
 
-        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
-        boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
+        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0;
+        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
 
         // navigation and selection keys regardless of editable state
         switch (key) {
-            case GLFW.GLFW_KEY_LEFT:
+            case InputConstants.KEY_LEFT:
                 cursorPos = ctrl ? moveCursorByWords(cursorPos, -1) : Math.max(0, cursorPos - 1);
                 updateSelection(shift);
                 return true;
-            case GLFW.GLFW_KEY_RIGHT:
+            case InputConstants.KEY_RIGHT:
                 cursorPos =
                         ctrl
                                 ? moveCursorByWords(cursorPos, 1)
                                 : Math.min(input.length(), cursorPos + 1);
                 updateSelection(shift);
                 return true;
-            case GLFW.GLFW_KEY_HOME:
+            case InputConstants.KEY_HOME:
                 cursorPos = 0;
                 updateSelection(shift);
                 return true;
-            case GLFW.GLFW_KEY_END:
+            case InputConstants.KEY_END:
                 cursorPos = input.length();
                 updateSelection(shift);
                 return true;
-            case GLFW.GLFW_KEY_A:
+            case InputConstants.KEY_A:
                 if (ctrl) {
                     selectionStart = 0;
                     selectionEnd = input.length();
@@ -209,9 +200,9 @@ public class TextInputWidget extends Widget implements Typeable {
                     return true;
                 }
                 break;
-            case GLFW.GLFW_KEY_C:
+            case InputConstants.KEY_C:
                 if (ctrl && hasSelection()) {
-                    mc.keyboard.setClipboard(getSelectedText());
+                    mc.keyboardHandler.setClipboard(getSelectedText());
                     return true;
                 }
                 break;
@@ -222,19 +213,19 @@ public class TextInputWidget extends Widget implements Typeable {
         }
 
         switch (key) {
-            case GLFW.GLFW_KEY_X:
+            case InputConstants.KEY_X:
                 if (ctrl && hasSelection()) {
-                    mc.keyboard.setClipboard(getSelectedText());
+                    mc.keyboardHandler.setClipboard(getSelectedText());
                     deleteSelection();
                     return true;
                 }
                 break;
-            case GLFW.GLFW_KEY_V:
+            case InputConstants.KEY_V:
                 if (ctrl) {
-                    return onInput(s -> mc.keyboard.getClipboard());
+                    return onInput(s -> mc.keyboardHandler.getClipboard());
                 }
                 break;
-            case GLFW.GLFW_KEY_BACKSPACE:
+            case InputConstants.KEY_BACKSPACE:
                 if (hasSelection()) {
                     deleteSelection();
                 } else if (ctrl && cursorPos > 0) {
@@ -247,7 +238,7 @@ public class TextInputWidget extends Widget implements Typeable {
                 }
                 clearSelection();
                 return true;
-            case GLFW.GLFW_KEY_DELETE:
+            case InputConstants.KEY_DELETE:
                 if (hasSelection()) {
                     deleteSelection();
                 } else if (ctrl && cursorPos < input.length()) {
@@ -258,8 +249,8 @@ public class TextInputWidget extends Widget implements Typeable {
                 }
                 clearSelection();
                 return true;
-            case GLFW.GLFW_KEY_ENTER:
-            case GLFW.GLFW_KEY_KP_ENTER:
+            case InputConstants.KEY_RETURN:
+            case InputConstants.KEY_NUMPADENTER:
                 onEnter();
                 return true;
         }
@@ -379,7 +370,7 @@ public class TextInputWidget extends Widget implements Typeable {
         if (relX <= 0) return 0;
         int currentWidth = 0;
         for (int i = 0; i < input.length(); i++) {
-            int charWidth = mc.textRenderer.getWidth(String.valueOf(input.charAt(i)));
+            int charWidth = mc.font.width(String.valueOf(input.charAt(i)));
             if (currentWidth + charWidth / 2 >= relX) return i;
             currentWidth += charWidth;
         }

@@ -5,39 +5,40 @@
  */
 package com.mrbreaknfix.ui_utils.mixin.accessor;
 
-import net.minecraft.client.network.ClientCommandSource;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.message.LastSeenMessagesCollector;
-import net.minecraft.network.message.MessageChain;
-import net.minecraft.network.packet.s2c.play.CommandTreeS2CPacket;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.resource.featuretoggle.FeatureSet;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.chat.LastSeenMessagesTracker;
+import net.minecraft.network.chat.SignedMessageChain;
+import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
+import net.minecraft.world.flag.FeatureFlagSet;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(ClientPlayNetworkHandler.class)
+@Mixin(ClientPacketListener.class)
 public interface ClientPlayNetworkHandlerAccessor {
-    @Accessor("COMMAND_NODE_FACTORY")
-    static CommandTreeS2CPacket.NodeFactory<ClientCommandSource> uiutils$getCommandNodeFactory() {
+    @Accessor("COMMAND_NODE_BUILDER")
+    static ClientboundCommandsPacket.NodeBuilder<ClientSuggestionProvider>
+            uiutils$getCommandNodeFactory() {
         return null;
     }
 
-    @Accessor("chunkLoadDistance")
+    @Accessor("serverChunkRadius")
     int getChunkLoadDistance();
 
-    @Accessor("messagePacker")
-    MessageChain.Packer getMessagePacker();
+    @Accessor("signedMessageEncoder")
+    SignedMessageChain.Encoder getMessagePacker();
 
-    @Accessor("lastSeenMessagesCollector")
-    LastSeenMessagesCollector getLastSeenMessagesCollector();
+    @Accessor("lastSeenMessages")
+    LastSeenMessagesTracker getLastSeenMessagesCollector();
 
-    @Accessor("combinedDynamicRegistries")
-    DynamicRegistryManager.Immutable getCombinedDynamicRegistries();
+    @Accessor("registryAccess")
+    RegistryAccess.Frozen getCombinedDynamicRegistries();
 
     @Accessor("enabledFeatures")
-    FeatureSet uiutils$getEnabledFeatures();
+    FeatureFlagSet uiutils$getEnabledFeatures();
 
-    @Accessor("combinedDynamicRegistries")
-    DynamicRegistryManager.Immutable uiutils$getCombinedDynamicRegistries();
+    @Accessor("registryAccess")
+    RegistryAccess.Frozen uiutils$getCombinedDynamicRegistries();
 }

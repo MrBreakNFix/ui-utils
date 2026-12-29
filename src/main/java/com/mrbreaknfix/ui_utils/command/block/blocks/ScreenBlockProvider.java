@@ -12,7 +12,7 @@ import com.mrbreaknfix.ui_utils.command.block.IBlockProvider;
 import com.mrbreaknfix.ui_utils.command.block.blueprint.*;
 import com.mrbreaknfix.ui_utils.command.block.blueprint.ShapeShifterConfig.ShapeRule;
 
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ContainerInput;
 
 public class ScreenBlockProvider implements IBlockProvider {
     @Override
@@ -97,7 +97,7 @@ public class ScreenBlockProvider implements IBlockProvider {
 
         //  dropdowns
         String[][] slotActionTypes =
-                Arrays.stream(SlotActionType.values())
+                Arrays.stream(ContainerInput.values())
                         .map(action -> new String[] {action.name(), action.name()})
                         .toArray(String[][]::new);
         String[][] showIdsModes = {{"on", "on"}, {"off", "off"}, {"toggle", "toggle"}};

@@ -10,8 +10,8 @@ import java.util.function.Function;
 
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -49,7 +49,11 @@ public class HexInputWidget extends TextInputWidget {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         int borderColor =
@@ -66,9 +70,9 @@ public class HexInputWidget extends TextInputWidget {
         boolean isPlaceholder = currentInput.isEmpty();
         int textColor = isPlaceholder ? GuiTheme.TEXT_PLACEHOLDER : GuiTheme.TEXT_PRIMARY;
 
-        int prefixWidth = mc.textRenderer.getWidth("#");
+        int prefixWidth = mc.font.width("#");
         int textX = x + GuiTheme.PADDING;
-        int textY = y + (height - mc.textRenderer.fontHeight) / 2 + 1;
+        int textY = y + (height - mc.font.lineHeight) / 2 + 1;
 
         context.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
 
@@ -79,19 +83,19 @@ public class HexInputWidget extends TextInputWidget {
             int selX1 =
                     textX
                             + prefixWidth
-                            + screen.getTextRenderer().getWidth(currentInput.substring(0, selStart))
+                            + screen.getFont().width(currentInput.substring(0, selStart))
                             - getScrollOffset();
             int selX2 =
                     textX
                             + prefixWidth
-                            + screen.getTextRenderer().getWidth(currentInput.substring(0, selEnd))
+                            + screen.getFont().width(currentInput.substring(0, selEnd))
                             - getScrollOffset();
             context.fill(selX1, textY - 1, selX2, textY + 9, GuiTheme.TEXT_INPUT_SELECTION);
         }
 
-        context.drawText(screen.getTextRenderer(), "#", textX, textY, GuiTheme.TEXT_PRIMARY, false);
-        context.drawText(
-                screen.getTextRenderer(),
+        context.text(screen.getFont(), "#", textX, textY, GuiTheme.TEXT_PRIMARY, false);
+        context.text(
+                screen.getFont(),
                 textToRender,
                 textX + prefixWidth - getScrollOffset(),
                 textY,
@@ -100,8 +104,7 @@ public class HexInputWidget extends TextInputWidget {
 
         // cursor
         if (isFocused() && shouldShowCursor()) {
-            int cursorPixelPos =
-                    screen.getTextRenderer().getWidth(currentInput.substring(0, getCursorPos()));
+            int cursorPixelPos = screen.getFont().width(currentInput.substring(0, getCursorPos()));
             int cursorX = textX + prefixWidth + cursorPixelPos - getScrollOffset();
             context.fill(cursorX, textY - 1, cursorX + 1, textY + 9, GuiTheme.TEXT_PRIMARY);
         }
