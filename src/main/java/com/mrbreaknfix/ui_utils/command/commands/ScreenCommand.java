@@ -20,14 +20,14 @@ import com.mrbreaknfix.ui_utils.utils.ScreenCommandSlotManager;
 import com.mrbreaknfix.ui_utils.utils.ScreenHistory;
 import com.mrbreaknfix.ui_utils.utils.UIActions;
 
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.component.ComponentMap;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -63,15 +63,15 @@ public class ScreenCommand extends BaseCommand {
         if (mc.player == null) {
             return CommandResult.of(false, "Player is not in a world.");
         }
-        if (mc.getNetworkHandler() == null) {
+        if (mc.getConnection() == null) {
             return CommandResult.of(false, "Player is not connected to a server.");
         }
-        if (mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+        if (mc.player.containerMenu == mc.player.inventoryMenu) {
             return CommandResult.of(false, "No screen is open to desync from.");
         }
 
-        int syncId = mc.player.currentScreenHandler.syncId;
-        mc.getNetworkHandler().sendPacket(new CloseHandledScreenC2SPacket(syncId));
+        int syncId = mc.player.containerMenu.containerId;
+        mc.getConnection().send(new ServerboundContainerClosePacket(syncId));
 
         JsonObject jsonBody = new JsonObject();
         jsonBody.addProperty("syncId", syncId);
@@ -151,29 +151,30 @@ public class ScreenCommand extends BaseCommand {
             if (info == null) return CommandResult.of(false, "Screen slot not found: " + slotName);
             return CommandResult.of(true, "Info for saved slot '" + slotName + "': " + info);
         }
-        if (mc.currentScreen == null) return CommandResult.of(true, "No screen is currently open.");
+        if (mc.gui.screen() == null) return CommandResult.of(true, "No screen is currently open.");
         StringBuilder sb = new StringBuilder();
         sb.append("Current Screen Info:\n");
-        sb.append("  Class: ").append(mc.currentScreen.getClass().getName()).append("\n");
-        sb.append("  Title: ").append(mc.currentScreen.getTitle().getString());
-        if (mc.currentScreen instanceof HandledScreen) {
-            ScreenHandler handler = ((HandledScreen<?>) mc.currentScreen).getScreenHandler();
+        sb.append("  Class: ").append(mc.gui.screen().getClass().getName()).append("\n");
+        sb.append("  Title: ").append(mc.gui.screen().getTitle().getString());
+        if (mc.gui.screen() instanceof AbstractContainerScreen) {
+            AbstractContainerMenu handler =
+                    ((AbstractContainerScreen<?>) mc.gui.screen()).getMenu();
             sb.append("\n  Type: Container Screen (HandledScreen)");
-            sb.append("\n  Sync ID: ").append(handler.syncId);
+            sb.append("\n  Sync ID: ").append(handler.containerId);
             sb.append("\n  Slot Count: ").append(handler.slots.size());
         }
         return CommandResult.of(true, sb.toString());
     }
 
     private CommandResult<?> handleReopen() {
-        if (mc.currentScreen == null) {
+        if (mc.gui.screen() == null) {
             return CommandResult.of(false, "No screen to reopen.");
         }
-        Screen current = mc.currentScreen;
+        Screen current = mc.gui.screen();
         mc.execute(
                 () -> {
-                    mc.setScreen(null);
-                    mc.setScreen(current);
+                    mc.gui.setScreen(null);
+                    mc.gui.setScreen(current);
                 });
         return CommandResult.of(true, "Reopened current screen.");
     }
@@ -228,11 +229,11 @@ public class ScreenCommand extends BaseCommand {
             String prefix = (i == displayCurrentIndex) ? " ->" : "   ";
             String screenName = (screen == null) ? "null" : screen.getClass().getSimpleName();
             sb.append(String.format("%s [%d] %s", prefix, i, screenName));
-            if (screen instanceof HandledScreen) {
-                ScreenHandler handler = ((HandledScreen<?>) screen).getScreenHandler();
+            if (screen instanceof AbstractContainerScreen) {
+                AbstractContainerMenu handler = ((AbstractContainerScreen<?>) screen).getMenu();
                 String title = screen.getTitle().getString();
                 if (!title.isEmpty()) sb.append(String.format(": '%s'", title));
-                sb.append(String.format(" (Sync ID: %d)", handler.syncId));
+                sb.append(String.format(" (Sync ID: %d)", handler.containerId));
             } else if (screen != null) {
                 String title = screen.getTitle().getString();
                 if (!title.isEmpty()) sb.append(String.format(": '%s'", title));
@@ -244,7 +245,7 @@ public class ScreenCommand extends BaseCommand {
 
     private CommandResult<?> handleSlot(List<Object> args) {
         // todo: too broad requiring screen for screen click
-        if (!(mc.currentScreen instanceof HandledScreen)) {
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen)) {
             return CommandResult.of(
                     false, "'screen slot' can only be used inside a container screen.");
         }
@@ -254,7 +255,7 @@ public class ScreenCommand extends BaseCommand {
                     "No slot action specified. Use: click, info, list, highlight, show-ids.");
         }
         String slotAction = args.getFirst().toString().toLowerCase();
-        ScreenHandler handler = ((HandledScreen<?>) mc.currentScreen).getScreenHandler();
+        AbstractContainerMenu handler = ((AbstractContainerScreen<?>) mc.gui.screen()).getMenu();
         return switch (slotAction) {
             case "click" -> handleSlotClick(args, handler);
             case "info" -> handleSlotInfo(args, handler);
@@ -268,15 +269,15 @@ public class ScreenCommand extends BaseCommand {
         };
     }
 
-    private CommandResult<?> handleSlotClick(List<Object> args, ScreenHandler handler) {
+    private CommandResult<?> handleSlotClick(List<Object> args, AbstractContainerMenu handler) {
         if (args.size() < 4)
             return CommandResult.of(false, "Usage: screen slot click <slotId> <button> <action>");
         try {
             short slotId = Short.parseShort(args.get(1).toString());
             byte button = Byte.parseByte(args.get(2).toString());
-            SlotActionType action = SlotActionType.valueOf(args.get(3).toString().toUpperCase());
+            ContainerInput action = ContainerInput.valueOf(args.get(3).toString().toUpperCase());
             UIActions.sendClickSlotPacket(
-                    handler.syncId, handler.getRevision(), slotId, button, action, 1);
+                    handler.containerId, handler.getStateId(), slotId, button, action, 1);
             return CommandResult.of(
                     true,
                     String.format(
@@ -287,22 +288,22 @@ public class ScreenCommand extends BaseCommand {
         }
     }
 
-    private CommandResult<?> handleSlotInfo(List<Object> args, ScreenHandler handler) {
+    private CommandResult<?> handleSlotInfo(List<Object> args, AbstractContainerMenu handler) {
         if (args.size() < 2) return CommandResult.of(false, "Usage: screen slot info <slotId>");
         try {
             int slotId = Integer.parseInt(args.get(1).toString());
             if (slotId < 0 || slotId >= handler.slots.size())
                 return CommandResult.of(false, "Invalid slot ID: " + slotId);
             Slot slot = handler.getSlot(slotId);
-            ItemStack stack = slot.getStack();
+            ItemStack stack = slot.getItem();
             if (stack.isEmpty())
                 return CommandResult.of(true, String.format("Slot %d is empty.", slotId));
             StringBuilder sb = new StringBuilder();
             sb.append(
                     String.format(
                             "Slot %d contains: %s (Count: %d)",
-                            slotId, stack.getName().getString(), stack.getCount()));
-            ComponentMap components = stack.getComponents();
+                            slotId, stack.getHoverName().getString(), stack.getCount()));
+            DataComponentMap components = stack.getComponents();
             if (!components.isEmpty()) sb.append("\nComponents: ").append(components);
             return CommandResult.of(true, sb.toString());
         } catch (NumberFormatException e) {
@@ -310,20 +311,20 @@ public class ScreenCommand extends BaseCommand {
         }
     }
 
-    private CommandResult<?> handleSlotList(ScreenHandler handler) {
+    private CommandResult<?> handleSlotList(AbstractContainerMenu handler) {
         String slotList =
                 handler.slots.stream()
                         .map(
                                 slot -> {
-                                    ItemStack stack = slot.getStack();
+                                    ItemStack stack = slot.getItem();
                                     String content =
                                             stack.isEmpty()
                                                     ? "Empty"
                                                     : String.format(
                                                             "%s x%d",
-                                                            stack.getName().getString(),
+                                                            stack.getHoverName().getString(),
                                                             stack.getCount());
-                                    return String.format("  ID %d: %s", slot.id, content);
+                                    return String.format("  ID %d: %s", slot.index, content);
                                 })
                         .collect(Collectors.joining("\n"));
         return CommandResult.of(true, "Current Screen Slots:\n" + slotList);
@@ -383,7 +384,7 @@ public class ScreenCommand extends BaseCommand {
 
         ArgumentNode slotIdNode = ArgumentNode.argument("<slotId>", "The ID of the target slot.");
         ArgumentNode[] actionTypeNodes =
-                Arrays.stream(SlotActionType.values())
+                Arrays.stream(ContainerInput.values())
                         .map(type -> ArgumentNode.literal(type.name(), "The click action type."))
                         .toArray(ArgumentNode[]::new);
 

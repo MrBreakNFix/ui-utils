@@ -12,7 +12,7 @@ import com.mrbreaknfix.ui_utils.command.ArgumentNode;
 import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -22,15 +22,15 @@ public class DesyncCommand extends BaseCommand {
         if (mc.player == null) {
             return CommandResult.of(false, "Player is not in a world.");
         }
-        if (mc.getNetworkHandler() == null) {
+        if (mc.getConnection() == null) {
             return CommandResult.of(false, "Player is not connected to a server.");
         }
-        if (mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+        if (mc.player.containerMenu == mc.player.inventoryMenu) {
             return CommandResult.of(false, "No screen is open to desync from.");
         }
 
-        int syncId = mc.player.currentScreenHandler.syncId;
-        mc.getNetworkHandler().sendPacket(new CloseHandledScreenC2SPacket(syncId));
+        int syncId = mc.player.containerMenu.containerId;
+        mc.getConnection().send(new ServerboundContainerClosePacket(syncId));
 
         JsonObject jsonBody = new JsonObject();
         jsonBody.addProperty("syncId", syncId);

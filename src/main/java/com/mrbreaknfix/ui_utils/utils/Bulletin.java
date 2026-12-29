@@ -35,7 +35,7 @@ public class Bulletin {
 
     @Subscribe
     public void onInit(InitEvent event) {
-        fetchBulletin();
+        Thread.ofVirtual().name("UI-Utils Bulletin").start(this::fetchBulletin);
     }
 
     public void fetchBulletin() {

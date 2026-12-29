@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -55,20 +55,14 @@ public class ScreenHistory {
     /** Navigates one step back in the history, if possible. */
     public static void back() {
         if (canGoBack()) {
-            isNavigating = true;
-            currentIndex--;
-            mc.execute(() -> mc.setScreen(history.get(currentIndex)));
-            isNavigating = false;
+            navigateTo(currentIndex - 1);
         }
     }
 
     /** Navigates one step forward in the history, if possible. */
     public static void forward() {
         if (canGoForward()) {
-            isNavigating = true;
-            currentIndex++;
-            mc.execute(() -> mc.setScreen(history.get(currentIndex)));
-            isNavigating = false;
+            navigateTo(currentIndex + 1);
         }
     }
 
@@ -85,10 +79,21 @@ public class ScreenHistory {
             throw new IndexOutOfBoundsException("History index out of bounds: " + displayIndex);
         }
 
-        isNavigating = true;
-        currentIndex = internalIndex;
-        mc.execute(() -> mc.setScreen(history.get(currentIndex)));
-        isNavigating = false;
+        navigateTo(internalIndex);
+    }
+
+    private static void navigateTo(int index) {
+        currentIndex = index;
+        Screen target = history.get(index);
+        mc.schedule(
+                () -> {
+                    isNavigating = true;
+                    try {
+                        mc.gui.setScreen(target);
+                    } finally {
+                        isNavigating = false;
+                    }
+                });
     }
 
     public static boolean canGoBack() {

@@ -5,13 +5,13 @@
  */
 package com.mrbreaknfix.ui_utils.mixin;
 
-import net.minecraft.client.texture.PlayerSkinProvider;
+import net.minecraft.client.resources.SkinManager;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(PlayerSkinProvider.class)
+@Mixin(SkinManager.class)
 public interface PlayerSkinProviderAccessor {
-    @Accessor("skinCache")
-    PlayerSkinProvider.FileCache getSkinCache();
+    @Accessor("skinTextures")
+    SkinManager.TextureCache getSkinCache();
 }

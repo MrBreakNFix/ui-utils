@@ -7,7 +7,7 @@ package com.mrbreaknfix.ui_utils.event.events;
 
 import com.mrbreaknfix.ui_utils.event.Event;
 
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 
 public class OpenScreenEvent extends Event {
     private final Screen screen;

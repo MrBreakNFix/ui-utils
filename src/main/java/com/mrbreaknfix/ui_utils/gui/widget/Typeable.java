@@ -7,7 +7,7 @@ package com.mrbreaknfix.ui_utils.gui.widget;
 
 import java.util.function.Function;
 
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import static java.lang.Character.toUpperCase;
 
@@ -16,15 +16,14 @@ import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 public interface Typeable {
     @SuppressWarnings("unused")
     default boolean onKey(int key, int scan, int modifiers) {
-        boolean shiftKeyPressed = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
-        boolean ctrlKeyPressed = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
+        boolean shiftKeyPressed = (modifiers & InputConstants.MOD_SHIFT) != 0;
+        boolean ctrlKeyPressed = (modifiers & InputConstants.MOD_CONTROL) != 0;
 
-        if (mc.currentScreen != null) {
-            String typed = GLFW.glfwGetKeyName(key, scan);
-            if (key == GLFW.GLFW_KEY_ENTER) {
+        if (mc.gui.screen() != null) {
+            if (key == InputConstants.KEY_RETURN) {
                 onEnter();
                 return true;
-            } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            } else if (key == InputConstants.KEY_BACKSPACE) {
                 return onInput(
                         input -> {
                             if (!input.isEmpty()) {
@@ -32,20 +31,20 @@ public interface Typeable {
                             }
                             return input;
                         });
-            } else if (key == GLFW.GLFW_KEY_SPACE) {
+            } else if (key == InputConstants.KEY_SPACE) {
                 return onInput(input -> input.concat(" "));
-            } else if (key == GLFW.GLFW_KEY_V && ctrlKeyPressed) {
-                return onInput(input -> input.concat(mc.keyboard.getClipboard()));
+            } else if (key == InputConstants.KEY_V && ctrlKeyPressed) {
+                return onInput(input -> input.concat(mc.keyboardHandler.getClipboard()));
             }
         }
         return false;
     }
 
     default boolean onChar(int codePoint, int modifiers) {
-        boolean shiftKeyPressed = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
-        if (mc.currentScreen != null) {
+        boolean shiftKeyPressed = (modifiers & InputConstants.MOD_SHIFT) != 0;
+        if (mc.gui.screen() != null) {
             String typed = Character.toString((char) codePoint);
-            if (codePoint == GLFW.GLFW_KEY_BACKSPACE) {
+            if (codePoint == '\b') {
                 //                System.out.println("backspace");
                 return onInput(
                         input -> {
@@ -54,7 +53,7 @@ public interface Typeable {
                             }
                             return input;
                         });
-            } else if (codePoint == GLFW.GLFW_KEY_SPACE) {
+            } else if (codePoint == ' ') {
                 return onInput(input -> input.concat(" "));
             } else if (shiftKeyPressed) {
                 return onInput(input -> input.concat(keyPressWithShift(typed)));

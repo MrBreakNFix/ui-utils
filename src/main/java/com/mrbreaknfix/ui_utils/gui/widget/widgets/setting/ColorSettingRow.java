@@ -12,9 +12,9 @@ import com.mrbreaknfix.ui_utils.gui.ScreenOverlay;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ColorButtonWidget;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ScrollPanelWidget;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 
 public class ColorSettingRow implements SettingRow {
     private final String name;
@@ -33,10 +33,11 @@ public class ColorSettingRow implements SettingRow {
             int width,
             ScrollPanelWidget panel,
             ScreenOverlay overlay,
-            TextRenderer textRenderer,
+            Font textRenderer,
             ColorPickerOpener opener) {
-        Text label = Text.of(name);
-        panel.addContent(new LabelWidget("label_" + name, 0, y + 5, label, Colors.WHITE, false));
+        Component label = Component.nullToEmpty(name);
+        panel.addContent(
+                new LabelWidget("label_" + name, 0, y + 5, label, CommonColors.WHITE, false));
 
         ColorButtonWidget colorButton =
                 new ColorButtonWidget(
@@ -50,7 +51,7 @@ public class ColorSettingRow implements SettingRow {
         colorButton.setOnClick(() -> opener.open(colorButton, getter, setter));
         panel.addContent(colorButton);
 
-        int labelWidth = textRenderer.getWidth(label);
+        int labelWidth = textRenderer.width(label);
         int dividerX = labelWidth + 5;
         int dividerWidth = Math.max(0, colorButton.getX() - (dividerX + 5));
         panel.addContent(new DividerWidget("div_" + name, dividerX, y + 10, dividerWidth));

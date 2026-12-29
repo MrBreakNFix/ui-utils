@@ -7,7 +7,7 @@ package com.mrbreaknfix.ui_utils.mixin;
 
 import com.mrbreaknfix.ui_utils.event.events.GameClosedEvent;
 
-import net.minecraft.util.crash.CrashReport;
+import net.minecraft.CrashReport;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,10 +18,9 @@ import static com.mrbreaknfix.ui_utils.UiUtils.eventManager;
 
 @Mixin(value = CrashReport.class)
 public class CrashReportMixin {
-    @Inject(at = @At("HEAD"), method = "create")
+    @Inject(at = @At("RETURN"), method = "forThrowable")
     private static void onCrash(
             Throwable cause, String title, CallbackInfoReturnable<CrashReport> cir) {
-        CrashReport report = new CrashReport(title, cause);
-        eventManager.trigger(new GameClosedEvent.Crashed(report));
+        eventManager.trigger(new GameClosedEvent.Crashed(cir.getReturnValue()));
     }
 }

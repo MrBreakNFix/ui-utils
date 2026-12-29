@@ -5,6 +5,7 @@
  */
 package com.mrbreaknfix.ui_utils.gui.widget.widgets;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.widget.HandCursor;
@@ -12,8 +13,8 @@ import com.mrbreaknfix.ui_utils.gui.widget.Noisy;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 
 public class ColorButtonWidget extends Widget implements HandCursor, Noisy {
     private int color;
@@ -39,7 +40,11 @@ public class ColorButtonWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         boolean hovered = isMouseOver(mouseX, mouseY);
@@ -55,7 +60,7 @@ public class ColorButtonWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void onMouseClick(double mouseX, double mouseY, double button) {
-        if (button == 0 && isVisible() && onClick != null) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && isVisible() && onClick != null) {
             onClick.run();
         }
     }

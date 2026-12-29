@@ -5,6 +5,7 @@
  */
 package com.mrbreaknfix.ui_utils.gui.widget.widgets.dropdown;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.widget.HandCursor;
@@ -12,8 +13,8 @@ import com.mrbreaknfix.ui_utils.gui.widget.Noisy;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 
 public class DropdownOption extends Widget implements HandCursor, Noisy {
 
@@ -40,7 +41,11 @@ public class DropdownOption extends Widget implements HandCursor, Noisy {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         float progress = dropdown.getAnimationProgress();
         if (progress <= 0) return;
 
@@ -61,11 +66,11 @@ public class DropdownOption extends Widget implements HandCursor, Noisy {
 
         GuiUtils.drawBorder(context, x, y, width, height, GuiTheme.WIDGET_BORDER);
         context.fill(x + 1, y + 1, x + width - 1, y + height - 1, bgColor);
-        context.drawText(
-                screen.getTextRenderer(),
+        context.text(
+                screen.getFont(),
                 text,
                 x + GuiTheme.PADDING,
-                y + (height - screen.getTextRenderer().fontHeight) / 2 + 1,
+                y + (height - screen.getFont().lineHeight) / 2 + 1,
                 GuiTheme.TEXT_PRIMARY,
                 false);
 
@@ -75,7 +80,7 @@ public class DropdownOption extends Widget implements HandCursor, Noisy {
 
     @Override
     public void onMouseClick(double mouseX, double mouseY, double button) {
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             dropdown.onOptionClicked(this.optionId);
         }
     }

@@ -11,6 +11,7 @@ import com.mrbreaknfix.ui_utils.ScreenSaver;
 import com.mrbreaknfix.ui_utils.event.Subscribe;
 import com.mrbreaknfix.ui_utils.event.events.OpenScreenEvent;
 import com.mrbreaknfix.ui_utils.event.events.ScreenResizeEvent;
+import com.mrbreaknfix.ui_utils.event.events.ScrollEvent;
 import com.mrbreaknfix.ui_utils.event.events.mouse.ClickEvent;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ButtonWidget;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ChatWidget;
@@ -22,10 +23,10 @@ import com.mrbreaknfix.ui_utils.persistance.Settings;
 import com.mrbreaknfix.ui_utils.utils.Color;
 import com.mrbreaknfix.ui_utils.utils.UIActions;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.*;
 
@@ -185,23 +186,27 @@ public class UiUtilsOverlay extends BaseOverlay {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         super.render(context, screen, mouseX, mouseY, deltaTicks);
 
         if (!Settings.infoOverlay) return;
         // find the top right corner of the screen
-        int x = mc.getWindow().getScaledWidth() - 5;
+        int x = mc.getWindow().getGuiScaledWidth() - 5;
         int y = 3;
         int bgColor = 0x7f000000;
         int textColor = 0xb2e200ff;
 
         // todo: add setting to disable the overlay on certain screens, ex if it matches
         // "meteordevelopment"
-        Text text = Text.of("Screen: " + screen.getClass().getName());
-        int textWidth = mc.textRenderer.getWidth(text);
-        int FH = mc.textRenderer.fontHeight;
+        Component text = Component.nullToEmpty("Screen: " + screen.getClass().getName());
+        int textWidth = mc.font.width(text);
+        int FH = mc.font.lineHeight;
         context.fill(x - textWidth - 5, y - 4, x + 5, y + FH + 2, bgColor);
-        context.drawText(mc.textRenderer, text, x - textWidth, y, textColor, false);
+        context.text(mc.font, text, x - textWidth, y, textColor, false);
 
         // Mcfw status
         String mcfwStatus = Mcfw.enabled ? "On" : "Off";
@@ -209,42 +214,55 @@ public class UiUtilsOverlay extends BaseOverlay {
                 Mcfw.enabled
                         ? Color.LIME.brighter().brighter().getHex()
                         : textColor; // Green for enabled, purple for disabled
-        Text mcfwText =
-                Text.literal("MCFW: ")
+        Component mcfwText =
+                Component.literal("MCFW: ")
                         .append(
-                                Text.literal(mcfwStatus)
-                                        .styled(style -> style.withColor(mcfwColor)));
+                                Component.literal(mcfwStatus)
+                                        .withStyle(style -> style.withColor(mcfwColor)));
 
-        int mcfwWidth = mc.textRenderer.getWidth(mcfwText);
+        int mcfwWidth = mc.font.width(mcfwText);
         context.fill(x - mcfwWidth - 5, y + FH + 2, x + 5, y + FH * 2 + 6, bgColor);
-        context.drawText(mc.textRenderer, mcfwText, x - mcfwWidth, y + FH + 4, textColor, false);
+        context.text(mc.font, mcfwText, x - mcfwWidth, y + FH + 4, textColor, false);
         y += FH + 4;
 
-        ServerInfo server = mc.getCurrentServerEntry();
-        Text versionText =
-                Text.of("Version: " + (server != null ? server.version.getString() : "null"));
-        int versionWidth = mc.textRenderer.getWidth(versionText);
+        ServerData server = mc.getCurrentServer();
+        Component versionText =
+                Component.nullToEmpty(
+                        "Version: " + (server != null ? server.version.getString() : "null"));
+        int versionWidth = mc.font.width(versionText);
         context.fill(x - versionWidth - 5, y + FH * 2 + 6, x + 5, y + FH * 3 + 10, bgColor);
-        context.drawText(
-                mc.textRenderer, versionText, x - versionWidth, y + FH * 2 + 8, textColor, false);
+        context.text(mc.font, versionText, x - versionWidth, y + FH * 2 + 8, textColor, false);
 
         y += 2;
         // Server info
-        String b = mc.getNetworkHandler() != null ? mc.getNetworkHandler().getBrand() : "null";
-        Text brand = Text.of("Server: " + b);
-        int brandWidth = mc.textRenderer.getWidth(brand);
+        String b = mc.getConnection() != null ? mc.getConnection().serverBrand() : "null";
+        Component brand = Component.nullToEmpty("Server: " + b);
+        int brandWidth = mc.font.width(brand);
         context.fill(x - brandWidth - 5, y + FH, x + 5, y + FH * 2 + 4, bgColor);
-        context.drawText(mc.textRenderer, brand, x - brandWidth, y + FH + 2, textColor, false);
+        context.text(mc.font, brand, x - brandWidth, y + FH + 2, textColor, false);
     }
 
     @Subscribe
     public void onClick(ClickEvent event) {
-        if (mc.currentScreen == null) return;
+        if (mc.gui.screen() == null) return;
 
         double mx = event.getScaledX();
         double my = event.getScaledY();
 
         if (this.onMouseClick(mx, my, event.getAction(), event.getButton())) {
+            event.cancel();
+        }
+    }
+
+    @Subscribe
+    public void onScroll(ScrollEvent event) {
+        if (mc.gui.screen() == null) return;
+
+        if (this.onMouseScroll(
+                event.getScaledX(),
+                event.getScaledY(),
+                event.getHorizontal(),
+                event.getVertical())) {
             event.cancel();
         }
     }
@@ -260,7 +278,7 @@ public class UiUtilsOverlay extends BaseOverlay {
         LOGGER.info("Reloaded overlay");
         eventManager.trigger(
                 new ScreenResizeEvent(
-                        mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight()));
+                        mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()));
     }
 
     public void unload() {

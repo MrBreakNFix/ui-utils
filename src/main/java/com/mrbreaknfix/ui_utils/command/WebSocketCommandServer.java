@@ -116,8 +116,8 @@ public class WebSocketCommandServer extends WebSocketServer {
                 welcomeMessage.addProperty("origin", origin);
                 welcomeMessage.addProperty("authorized", true);
 
-                String mcName = mc.getSession().getUsername();
-                UUID uuid = mc.getSession().getUuidOrNull();
+                String mcName = mc.getUser().getName();
+                UUID uuid = mc.getUser().getProfileId();
                 welcomeMessage.addProperty("mcname", (mcName == null) ? "Player" : mcName);
                 welcomeMessage.addProperty(
                         "uuid",

@@ -9,7 +9,7 @@ import com.google.gson.JsonObject;
 import com.mrbreaknfix.ui_utils.event.Subscribe;
 import com.mrbreaknfix.ui_utils.event.events.OpenScreenEvent;
 
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 import static com.mrbreaknfix.ui_utils.UiUtils.webSocketCommandServer;
@@ -40,12 +40,12 @@ public class ScreenHistoryTracker {
                     "syncId",
                     mc.player == null
                             ? "null"
-                            : String.valueOf(mc.player.currentScreenHandler.syncId));
+                            : String.valueOf(mc.player.containerMenu.containerId));
             payload.addProperty(
                     "revision",
                     mc.player == null
                             ? "null"
-                            : String.valueOf(mc.player.currentScreenHandler.getRevision()));
+                            : String.valueOf(mc.player.containerMenu.getStateId()));
         } else {
             payload.addProperty("className", currentScreen.getClass().getSimpleName());
             payload.addProperty("title", currentScreen.getTitle().getString());
@@ -54,12 +54,12 @@ public class ScreenHistoryTracker {
                     "syncId",
                     mc.player == null
                             ? "null"
-                            : String.valueOf(mc.player.currentScreenHandler.syncId));
+                            : String.valueOf(mc.player.containerMenu.containerId));
             payload.addProperty(
                     "revision",
                     mc.player == null
                             ? "null"
-                            : String.valueOf(mc.player.currentScreenHandler.getRevision()));
+                            : String.valueOf(mc.player.containerMenu.getStateId()));
         }
 
         if (webSocketCommandServer != null) {

@@ -5,7 +5,7 @@
  */
 package com.mrbreaknfix.ui_utils.utils;
 
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class GuiUtils { //
 
@@ -21,7 +21,7 @@ public class GuiUtils { //
      * @param color The color of the border in ARGB format.
      */
     public static void drawBorder(
-            DrawContext context, int x, int y, int width, int height, int color) {
+            GuiGraphicsExtractor context, int x, int y, int width, int height, int color) {
         // Top line
         context.fill(x, y, x + width, y + 1, color);
         // Bottom line

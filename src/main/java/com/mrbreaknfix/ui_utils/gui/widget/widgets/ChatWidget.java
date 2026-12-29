@@ -8,8 +8,8 @@ package com.mrbreaknfix.ui_utils.gui.widget.widgets;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.utils.UIActions;
 
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -21,8 +21,7 @@ public class ChatWidget extends TextInputWidget {
 
     @Override
     public void onEnter() {
-        mc.getSoundManager()
-                .play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         if (this.getTextOrDefault().isEmpty() || this.getInput().equals("Input Chat / Command"))
             return;
         if (mc.player == null) return;

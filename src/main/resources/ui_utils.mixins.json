@@ -6,6 +6,7 @@
   "client": [
     "ClientConnectionMixin",
     "CrashReportMixin",
+    "GuiMixin",
     "FileCacheAccessor",
     "HandledScreenMixin",
     "KeyboardMixin",
@@ -23,6 +24,6 @@
     "defaultRequire": 1
   },
   "mixins": [
-    "YggdrasilAuthenticationServiceMixin"
+    "MinecraftServicesDiscoveryServiceMixin"
   ]
 }

@@ -11,7 +11,7 @@ import com.mrbreaknfix.ui_utils.command.ArgumentNode;
 import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -19,7 +19,7 @@ public class InventoryCommand extends BaseCommand {
 
     @Override
     protected CommandResult<?> executeParsed(List<Object> parsedArgs) {
-        if (mc.player == null || mc.interactionManager == null) {
+        if (mc.player == null || mc.gameMode == null) {
             return CommandResult.of(false, "You must be in a world to use this command.");
         }
 
@@ -42,10 +42,10 @@ public class InventoryCommand extends BaseCommand {
         mc.execute(
                 () -> {
                     if (mc.player.getVehicle() != null) {
-                        mc.player.openRidingInventory();
+                        mc.player.sendOpenInventory();
                     } else {
-                        mc.getTutorialManager().onInventoryOpened();
-                        mc.setScreen(new InventoryScreen(mc.player));
+                        mc.getTutorial().onOpenInventory();
+                        mc.gui.setScreen(new InventoryScreen(mc.player));
                     }
                 });
         return CommandResult.of(true, "Opening inventory (auto-detect)...");
@@ -54,8 +54,8 @@ public class InventoryCommand extends BaseCommand {
     private CommandResult<?> openPlayerInventory() {
         mc.execute(
                 () -> {
-                    mc.getTutorialManager().onInventoryOpened();
-                    mc.setScreen(new InventoryScreen(mc.player));
+                    mc.getTutorial().onOpenInventory();
+                    mc.gui.setScreen(new InventoryScreen(mc.player));
                 });
         return CommandResult.of(true, "Forcing player inventory open.");
     }
@@ -65,7 +65,7 @@ public class InventoryCommand extends BaseCommand {
         if (mc.player.getVehicle() == null) {
             return CommandResult.of(false, "You are not riding a vehicle with an inventory.");
         }
-        mc.execute(() -> mc.player.openRidingInventory());
+        mc.execute(() -> mc.player.sendOpenInventory());
         return CommandResult.of(true, "Attempting to open riding inventory.");
     }
 

@@ -5,12 +5,11 @@
  */
 package com.mrbreaknfix.ui_utils.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 
 public class ScreenOverlay extends BaseOverlay {
 
@@ -24,13 +23,13 @@ public class ScreenOverlay extends BaseOverlay {
         this.parentScreen = screen;
     }
 
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         if (parentScreen == null) return;
         super.render(context, parentScreen, mouseX, mouseY, delta);
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return this.onMouseClick(mouseX, mouseY, GLFW.GLFW_PRESS, button);
+        return this.onMouseClick(mouseX, mouseY, InputConstants.PRESS, button);
     }
 
     public boolean mouseScrolled(
@@ -39,12 +38,12 @@ public class ScreenOverlay extends BaseOverlay {
     }
 
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        this.onMouseClick(mouseX, mouseY, GLFW.GLFW_RELEASE, button);
+        this.onMouseClick(mouseX, mouseY, InputConstants.RELEASE, button);
         return false;
     }
 
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return this.onKey(keyCode, scanCode, GLFW.GLFW_PRESS, modifiers);
+        return this.onKey(keyCode, scanCode, InputConstants.PRESS, modifiers);
     }
 
     public boolean charTyped(char chr, int modifiers) {

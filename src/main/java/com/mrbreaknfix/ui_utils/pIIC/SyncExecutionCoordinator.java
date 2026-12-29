@@ -15,7 +15,7 @@ import com.google.gson.JsonObject;
 import com.mrbreaknfix.ui_utils.UiUtils;
 import com.mrbreaknfix.ui_utils.command.CommandSystem;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /**
  * Manages the lifecycle and state of the 'syncsend' protocol. This class contains all logic for the
@@ -113,7 +113,7 @@ public class SyncExecutionCoordinator {
     }
 
     private static void handleExecute(String fromId, JsonObject payload) {
-        MinecraftClient.getInstance()
+        Minecraft.getInstance()
                 .execute(
                         () -> {
                             String executionId = payload.get("executionId").getAsString();

@@ -21,7 +21,7 @@ public class ChatCommand extends BaseCommand {
         if (parsedArgs.isEmpty()) {
             return CommandResult.of(false, "No message provided.");
         }
-        if (mc == null || mc.player == null || mc.getNetworkHandler() == null) {
+        if (mc == null || mc.player == null || mc.getConnection() == null) {
             return CommandResult.of(false, "Cannot send chat: not in a world.");
         }
 
@@ -32,9 +32,9 @@ public class ChatCommand extends BaseCommand {
         boolean isCommand = messageStr.startsWith("/");
 
         if (isCommand) {
-            mc.player.networkHandler.sendChatCommand(messageStr.substring(1));
+            mc.player.connection.sendCommand(messageStr.substring(1));
         } else {
-            mc.player.networkHandler.sendChatMessage(messageStr);
+            mc.player.connection.sendChat(messageStr);
         }
 
         JsonObject jsonBody = new JsonObject();

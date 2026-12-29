@@ -7,115 +7,70 @@ package com.mrbreaknfix.ui_utils.event;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import com.mrbreaknfix.ui_utils.UiUtils;
 
 public class EventManager {
-    private final Map<Class<? extends Event>, CopyOnWriteArrayList<Method>> listeners =
-            new ConcurrentHashMap<>();
-    private final Map<Object, List<Method>> listenerInstances = new ConcurrentHashMap<>();
-    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private record Handler(Object instance, Method method) {}
 
-    /**
-     * Registers a listener instance or class with the EventManager. If a class is provided, it
-     * creates an instance internally.
-     *
-     * @param listener Either an instance or a class of the listener.
-     */
-    @SuppressWarnings("unchecked")
+    private final Map<Class<?>, List<Handler>> handlersByEvent = new ConcurrentHashMap<>();
+
     public void addListener(Object listener) {
-        if (listener instanceof Class) {
+        removeListener(listener);
+
+        if (listener instanceof Class<?> listenerClass) {
             try {
-                listener = ((Class<?>) listener).getDeclaredConstructor().newInstance();
+                listener = listenerClass.getDeclaredConstructor().newInstance();
             } catch (Exception e) {
-                UiUtils.LOGGER.error("Failed to instantiate listener", e);
+                UiUtils.LOGGER.error("Failed to instantiate listener {}", listenerClass, e);
                 return;
             }
         }
 
-        List<Method> methods = new ArrayList<>();
         for (Method method : listener.getClass().getDeclaredMethods()) {
-            if (method.isAnnotationPresent(Subscribe.class)
-                    && method.getParameterCount() == 1
-                    && Event.class.isAssignableFrom(method.getParameterTypes()[0])) {
-
-                method.setAccessible(true);
-                listeners
-                        .computeIfAbsent(
-                                (Class<? extends Event>) method.getParameterTypes()[0],
-                                k -> new CopyOnWriteArrayList<>())
-                        .add(method);
-                methods.add(method);
+            if (!method.isAnnotationPresent(Subscribe.class)
+                    || method.getParameterCount() != 1
+                    || !Event.class.isAssignableFrom(method.getParameterTypes()[0])) {
+                continue;
             }
+            method.setAccessible(true);
+            handlersByEvent
+                    .computeIfAbsent(
+                            method.getParameterTypes()[0], k -> new CopyOnWriteArrayList<>())
+                    .add(new Handler(listener, method));
         }
-        listenerInstances.put(listener, methods);
     }
 
-    /**
-     * Removes a listener instance or class and its associated methods from the EventManager.
-     *
-     * @param listener Either an instance or a class of the listener to be removed.
-     */
-    @SuppressWarnings("unchecked")
     public void removeListener(Object listener) {
-        if (listener instanceof Class) {
-            listenerInstances
-                    .entrySet()
-                    .removeIf(entry -> entry.getKey().getClass().equals(listener));
-            return;
-        }
-
-        List<Method> methods = listenerInstances.remove(listener);
-        if (methods != null) {
-            for (Method method : methods) {
-                listeners
-                        .getOrDefault(
-                                (Class<? extends Event>) method.getParameterTypes()[0],
-                                new CopyOnWriteArrayList<>())
-                        .remove(method);
+        for (List<Handler> handlers : handlersByEvent.values()) {
+            if (listener instanceof Class<?> listenerClass) {
+                handlers.removeIf(handler -> handler.instance().getClass() == listenerClass);
+            } else {
+                handlers.removeIf(handler -> handler.instance() == listener);
             }
         }
     }
 
-    /**
-     * Triggers the given event, invoking all registered listeners that handle this event type.
-     *
-     * @param event The event to be triggered.
-     * @param <T> The type of the event.
-     */
     public <T extends Event> void trigger(T event) {
-        List<Method> eventListeners = listeners.get(event.getClass());
-        if (eventListeners == null) return;
+        List<Handler> handlers = handlersByEvent.get(event.getClass());
+        if (handlers == null) return;
 
-        for (Method method : eventListeners) {
-            executor.submit(
-                    () -> {
-                        try {
-                            for (Object listener : listenerInstances.keySet()) {
-                                if (method.getDeclaringClass().isInstance(listener)) {
-                                    method.invoke(listener, event);
-                                }
-                            }
-                            //                            if (event.isCancelled()) {
-                            //                        System.out.println("Event '" +
-                            // event.getClass().getSimpleName() + "' was cancelled.");
-                            //                            }
-                        } catch (IllegalAccessException | InvocationTargetException e) {
-                            UiUtils.LOGGER.error(e.getMessage());
-                        }
-                    });
+        for (Handler handler : handlers) {
+            try {
+                handler.method().invoke(handler.instance(), event);
+            } catch (InvocationTargetException e) {
+                UiUtils.LOGGER.error(
+                        "Listener {} failed handling {}",
+                        handler.method(),
+                        event.getClass().getSimpleName(),
+                        e.getCause());
+            } catch (IllegalAccessException e) {
+                UiUtils.LOGGER.error("Cannot access listener {}", handler.method(), e);
+            }
         }
-    }
-
-    /** Shuts down the event manager, stopping the executor. */
-    public void shutdown() {
-        executor.shutdown();
     }
 }

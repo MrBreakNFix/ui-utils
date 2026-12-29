@@ -11,15 +11,15 @@ import com.mrbreaknfix.ui_utils.persistance.Settings;
 import com.mrbreaknfix.ui_utils.update.Updater;
 import com.mrbreaknfix.ui_utils.utils.Bulletin;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public class UpdateAvailableScreen extends Screen {
     public UpdateAvailableScreen() {
-        super(Text.of("A Ui-Utils update is available!"));
+        super(Component.nullToEmpty("A Ui-Utils update is available!"));
     }
 
     @Override
@@ -31,9 +31,9 @@ public class UpdateAvailableScreen extends Screen {
         int centerX = width / 2;
         int yStart = 30 + (Bulletin.changelog.size() * 10) + 30; // y-position below the changelog
 
-        this.addDrawableChild(
-                ButtonWidget.builder(
-                                Text.of("Yes"),
+        this.addRenderableWidget(
+                Button.builder(
+                                Component.nullToEmpty("Yes"),
                                 (button) -> {
                                     Settings.autoUpdate = true;
                                     PersistentSettings.setBoolean("update", true, Settings.file);
@@ -41,55 +41,45 @@ public class UpdateAvailableScreen extends Screen {
                                     UiUtils.LOGGER.info("Starting auto update...");
                                     Updater.handleUpdate(
                                             Bulletin.nextUpdateUrl, Bulletin.nextUpdateSHA256);
-                                    this.close();
+                                    this.onClose();
                                 })
                         .width(buttonWidth)
-                        .position(centerX - buttonWidth - buttonSpacing, yStart)
+                        .pos(centerX - buttonWidth - buttonSpacing, yStart)
                         .build());
 
-        this.addDrawableChild(
-                ButtonWidget.builder(
-                                Text.of("No"),
+        this.addRenderableWidget(
+                Button.builder(
+                                Component.nullToEmpty("No"),
                                 (button) -> {
                                     System.out.println(
                                             "User selected 'No'. Dismissing the update.");
-                                    this.close();
+                                    this.onClose();
                                 })
                         .width(buttonWidth)
-                        .position(centerX + buttonSpacing, yStart)
+                        .pos(centerX + buttonSpacing, yStart)
                         .build());
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        super.render(context, mouseX, mouseY, deltaTicks);
+    public void extractRenderState(
+            GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+        super.extractRenderState(context, mouseX, mouseY, deltaTicks);
 
         int centerX = width / 2;
         int y = 30;
         String message = "A Ui-Utils update is available!";
-        context.drawText(
-                textRenderer,
-                message,
-                centerX - textRenderer.getWidth(message) / 2,
-                y,
-                0xFFFFFF,
-                false);
+        context.text(font, message, centerX - font.width(message) / 2, y, 0xFFFFFF, false);
 
         String subMessage = "Would you like to auto update to apply these changes?";
-        context.drawText(
-                textRenderer,
-                subMessage,
-                centerX - textRenderer.getWidth(subMessage) / 2,
-                y + 10,
-                0xFFFFFF,
-                false);
+        context.text(
+                font, subMessage, centerX - font.width(subMessage) / 2, y + 10, 0xFFFFFF, false);
 
         for (int i = 0; i < Bulletin.changelog.size(); i++) {
             String change = "- " + Bulletin.changelog.get(i);
-            context.drawText(
-                    textRenderer,
-                    Text.literal(change).formatted(Formatting.ITALIC, Formatting.GRAY),
-                    centerX - textRenderer.getWidth(change) / 2,
+            context.text(
+                    font,
+                    Component.literal(change).withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY),
+                    centerX - font.width(change) / 2,
                     y + 30 + (i * 10),
                     0xFFFFFF,
                     false);

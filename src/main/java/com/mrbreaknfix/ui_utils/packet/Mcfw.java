@@ -13,10 +13,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import com.mrbreaknfix.ui_utils.UiUtils;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
 
 public class Mcfw {
     public static boolean enabled = false;
@@ -44,14 +44,14 @@ public class Mcfw {
             return null;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         switch (type) {
             case LOG:
-                Text logMessage =
-                        Text.literal("[MCFW] Logged: ")
-                                .formatted(Formatting.AQUA)
-                                .append(Text.literal(name).formatted(Formatting.WHITE));
-                if (mc.player != null) mc.player.sendMessage(logMessage, false);
+                Component logMessage =
+                        Component.literal("[MCFW] Logged: ")
+                                .withStyle(ChatFormatting.AQUA)
+                                .append(Component.literal(name).withStyle(ChatFormatting.WHITE));
+                if (mc.player != null) mc.player.sendSystemMessage(logMessage);
                 UiUtils.LOGGER.info("[MCFW] Logged packet: {}", name);
                 return null;
 
@@ -70,8 +70,8 @@ public class Mcfw {
 
     public static int release() {
         int count = 0;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.getNetworkHandler() == null) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) {
             return 0;
         }
 
@@ -82,7 +82,7 @@ public class Mcfw {
             while (!delayedPackets.isEmpty()) {
                 Packet<?> packet = delayedPackets.poll();
                 if (packet != null) {
-                    mc.getNetworkHandler().sendPacket(packet);
+                    mc.getConnection().send(packet);
                     count++;
                 }
             }

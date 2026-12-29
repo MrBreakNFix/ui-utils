@@ -10,9 +10,9 @@ import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.slotManager;
 
@@ -42,12 +42,15 @@ public class SlotManagerWidget extends Widget {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
-        Text slotText = Text.of("Slot:");
-        context.drawText(
-                screen.getTextRenderer(), slotText, x, y + 5, GuiTheme.TEXT_PRIMARY, false);
+        Component slotText = Component.nullToEmpty("Slot:");
+        context.text(screen.getFont(), slotText, x, y + 5, GuiTheme.TEXT_PRIMARY, false);
 
         slotIDInputWidget.setDefaultInput(String.valueOf(slotManager.getHighlightedSlotID()));
 

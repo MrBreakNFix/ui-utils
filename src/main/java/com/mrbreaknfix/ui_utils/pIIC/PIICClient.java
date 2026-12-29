@@ -20,8 +20,8 @@ import com.mrbreaknfix.ui_utils.UiUtils;
 import com.mrbreaknfix.ui_utils.command.CommandSystem;
 import com.mrbreaknfix.ui_utils.pIIC.server.InstanceInfo;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
@@ -43,7 +43,7 @@ public class PIICClient extends WebSocketClient {
         super(serverUri);
         String mcVersion = "Unknown";
         try {
-            mcVersion = MinecraftClient.getInstance().getGameVersion();
+            mcVersion = Minecraft.getInstance().getLaunchedVersion();
         } catch (Exception ignored) {
         }
         this.instanceName = "Minecraft " + mcVersion;
@@ -143,16 +143,18 @@ public class PIICClient extends WebSocketClient {
     }
 
     private void handleShowMessage(JsonObject payload) {
-        MinecraftClient.getInstance()
+        Minecraft.getInstance()
                 .execute(
                         () -> {
                             if (payload.has("text")
                                     && payload.get("text").isJsonPrimitive()
-                                    && MinecraftClient.getInstance().player != null) {
+                                    && Minecraft.getInstance().player != null) {
                                 String text = payload.get("text").getAsString();
-                                MinecraftClient.getInstance()
+                                Minecraft.getInstance()
                                         .player
-                                        .sendMessage(Text.of("§8[§bBroadcast§8]§r " + text), false);
+                                        .sendSystemMessage(
+                                                Component.nullToEmpty(
+                                                        "§8[§bBroadcast§8]§r " + text));
                             }
                         });
     }

@@ -9,15 +9,15 @@ import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.ScreenOverlay;
 import com.mrbreaknfix.ui_utils.gui.widget.widgets.ScrollPanelWidget;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
 
 public class InfoRow implements SettingRow {
-    private final Text text;
+    private final Component text;
 
     public InfoRow(String text) {
-        this.text = Text.literal(text).formatted(Formatting.GRAY);
+        this.text = Component.literal(text).withStyle(ChatFormatting.GRAY);
     }
 
     @Override
@@ -26,7 +26,7 @@ public class InfoRow implements SettingRow {
             int width,
             ScrollPanelWidget panel,
             ScreenOverlay overlay,
-            TextRenderer textRenderer,
+            Font textRenderer,
             ColorPickerOpener opener) {
         panel.addContent(
                 new LabelWidget(

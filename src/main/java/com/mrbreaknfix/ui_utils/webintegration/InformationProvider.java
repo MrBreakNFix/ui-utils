@@ -30,7 +30,7 @@ public class InformationProvider {
 
     @Subscribe
     public void onUsernameChanged(UserApiServiceCreatedEvent event) {
-        String username = mc.getSession().getUsername();
+        String username = mc.getUser().getName();
         String message = String.format("{\"username\":\"%s\"}", username);
         webSocketCommandServer.broadcastToSubscribedClients(message, "username");
         LOGGER.info("Username changed to: {}", username);

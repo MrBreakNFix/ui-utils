@@ -11,7 +11,7 @@ import com.mrbreaknfix.ui_utils.command.ArgumentNode;
 import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -19,11 +19,13 @@ public class DisconnectCommand extends BaseCommand {
 
     @Override
     protected CommandResult<?> executeParsed(List<Object> parsedArgs) {
-        if (mc.getNetworkHandler() == null) {
+        if (mc.getConnection() == null) {
             return CommandResult.of(false, "Not connected to a server.");
         }
 
-        mc.getNetworkHandler().getConnection().disconnect(Text.of("UI-Utils: Disconnected"));
+        mc.getConnection()
+                .getConnection()
+                .disconnect(Component.nullToEmpty("UI-Utils: Disconnected"));
         return CommandResult.of(true, "Disconnecting.");
     }
 

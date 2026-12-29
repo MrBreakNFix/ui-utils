@@ -175,15 +175,13 @@ public class Updater {
     @Subscribe
     public void onScreenOpen(OpenScreenEvent event) {
         if (!(event.getScreen() instanceof UpdatedScreen) && updated) {
-            event.cancel();
-            mc.execute(() -> mc.setScreen(new UpdatedScreen()));
+            mc.schedule(() -> mc.gui.setScreen(new UpdatedScreen()));
             eventManager.removeListener(Updater.class);
         }
 
         if (updateAvailable && !(event.getScreen() instanceof UpdateAvailableScreen)) {
             updateAvailable = false;
-            event.cancel();
-            mc.execute(() -> mc.setScreen(new UpdateAvailableScreen()));
+            mc.schedule(() -> mc.gui.setScreen(new UpdateAvailableScreen()));
         }
 
         if (!updated) eventManager.removeListener(Updater.class);

@@ -11,9 +11,9 @@ import java.util.List;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.utils.MathUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.eventManager;
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
@@ -137,7 +137,11 @@ public class Widget {
     public void update(double mouseX, double mouseY, float deltaTicks) {}
 
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!visible) return;
 
         context.fill(x, y, x + width, y + height, 0xb2ff0000);
@@ -145,15 +149,11 @@ public class Widget {
         int centerX = x + width / 2;
         int centerY = y + height / 2;
         int textY = y + height / 6;
-        Text defaultWidgetText = Text.of("[" + id + "]: render method not overridden");
-        int textWidth = mc.textRenderer.getWidth(defaultWidgetText);
-        context.drawText(
-                mc.textRenderer,
-                defaultWidgetText,
-                centerX - textWidth / 2,
-                textY + 2,
-                0xffffffff,
-                true);
+        Component defaultWidgetText =
+                Component.nullToEmpty("[" + id + "]: render method not overridden");
+        int textWidth = mc.font.width(defaultWidgetText);
+        context.text(
+                mc.font, defaultWidgetText, centerX - textWidth / 2, textY + 2, 0xffffffff, true);
     }
 
     public void moveTo(int x, int y) {

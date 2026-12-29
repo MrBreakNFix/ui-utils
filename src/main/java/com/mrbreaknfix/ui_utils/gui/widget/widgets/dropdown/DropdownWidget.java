@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.UiUtils;
 import com.mrbreaknfix.ui_utils.event.Subscribe;
 import com.mrbreaknfix.ui_utils.event.events.mouse.ClickEvent;
@@ -19,11 +20,9 @@ import com.mrbreaknfix.ui_utils.gui.widget.Noisy;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.util.math.MathHelper;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.Mth;
 
 public class DropdownWidget extends Widget implements HandCursor, Noisy {
     private final Map<Integer, String> options;
@@ -53,12 +52,12 @@ public class DropdownWidget extends Widget implements HandCursor, Noisy {
         // Animate open
         if (expanded && animationProgress < 1.0f) {
             animationProgress += deltaTicks / ANIMATION_DURATION_TICKS;
-            animationProgress = MathHelper.clamp(animationProgress, 0.0f, 1.0f);
+            animationProgress = Mth.clamp(animationProgress, 0.0f, 1.0f);
         }
         // Animate closed
         else if (!expanded && animationProgress > 0.0f) {
             animationProgress -= deltaTicks / ANIMATION_DURATION_TICKS;
-            animationProgress = MathHelper.clamp(animationProgress, 0.0f, 1.0f);
+            animationProgress = Mth.clamp(animationProgress, 0.0f, 1.0f);
             // Once the closing animation is finished, destroy the widgets
             if (animationProgress == 0.0f) {
                 destroyOptions();
@@ -68,7 +67,11 @@ public class DropdownWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         // Render the main dropdown box
@@ -82,11 +85,11 @@ public class DropdownWidget extends Widget implements HandCursor, Noisy {
 
         String selectedText = options.get(selectedOption);
         if (selectedText != null) {
-            context.drawText(
-                    screen.getTextRenderer(),
+            context.text(
+                    screen.getFont(),
                     selectedText,
                     x + GuiTheme.PADDING,
-                    y + (height - screen.getTextRenderer().fontHeight) / 2 + 1,
+                    y + (height - screen.getFont().lineHeight) / 2 + 1,
                     GuiTheme.TEXT_PRIMARY,
                     false);
         }
@@ -138,7 +141,7 @@ public class DropdownWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void onMouseClick(double mouseX, double mouseY, double button) {
-        if (button != 0 || !isVisible()) return;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !isVisible()) return;
 
         expanded = !expanded;
         if (expanded) {
@@ -150,7 +153,7 @@ public class DropdownWidget extends Widget implements HandCursor, Noisy {
     public void onScreenClicked(ClickEvent event) {
         // If the dropdown is expanded and the user clicks anywhere that is not this widget or one
         // of its options, close it.
-        if (!expanded || event.getAction() != GLFW.GLFW_PRESS) return;
+        if (!expanded || event.getAction() != InputConstants.PRESS) return;
 
         double mouseX = event.getScaledX();
         double mouseY = event.getScaledY();

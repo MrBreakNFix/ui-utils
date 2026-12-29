@@ -14,10 +14,10 @@ import com.mrbreaknfix.ui_utils.gui.widget.widgets.dropdown.DropdownWidget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 import com.mrbreaknfix.ui_utils.utils.UIActions;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.ContainerInput;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -109,7 +109,7 @@ public class FabricatePacketWidget extends Widget {
         sendSlot.setOnClick(
                 () -> {
                     if (mc.player == null) return;
-                    mc.player.sendMessage(Text.of("Sending slot packet"), false);
+                    mc.player.sendSystemMessage(Component.nullToEmpty("Sending slot packet"));
                     UIActions.sendClickSlotPacket(
                             syncIdInput.getInt(),
                             revisionInput.getInt(),
@@ -131,7 +131,7 @@ public class FabricatePacketWidget extends Widget {
         sendButton.setOnClick(
                 () -> {
                     if (mc.player == null) return;
-                    mc.player.sendMessage(Text.of("Sending button packet"), false);
+                    mc.player.sendSystemMessage(Component.nullToEmpty("Sending button packet"));
                     UIActions.sendClickButtonPacket(
                             syncIdInput.getInt(),
                             buttonIdInput.getInt(),
@@ -169,12 +169,16 @@ public class FabricatePacketWidget extends Widget {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
-        Text collapsedIndicator = Text.of(collapsed ? " +" : " -");
+        Component collapsedIndicator = Component.nullToEmpty(collapsed ? " +" : " -");
         int textX = x + width - 14;
-        int textY = y + (20 - screen.getTextRenderer().fontHeight) / 2 + 1;
+        int textY = y + (20 - screen.getFont().lineHeight) / 2 + 1;
 
         //        context.drawText(screen.getTextRenderer(), collapsedIndicator, textX, textY,
         // GuiTheme.TEXT_PRIMARY, true);
@@ -183,12 +187,12 @@ public class FabricatePacketWidget extends Widget {
 
         // Update default values
         syncIdInput.setDefaultInput(
-                (mc.player != null && mc.player.currentScreenHandler != null)
-                        ? String.valueOf(mc.player.currentScreenHandler.syncId)
+                (mc.player != null && mc.player.containerMenu != null)
+                        ? String.valueOf(mc.player.containerMenu.containerId)
                         : "null");
         revisionInput.setDefaultInput(
-                (mc.player != null && mc.player.currentScreenHandler != null)
-                        ? String.valueOf(mc.player.currentScreenHandler.getRevision())
+                (mc.player != null && mc.player.containerMenu != null)
+                        ? String.valueOf(mc.player.containerMenu.getStateId())
                         : "null");
 
         // expanded area
@@ -196,64 +200,64 @@ public class FabricatePacketWidget extends Widget {
         context.fill(x + 1, y + 21, x + width - 1, y + height - 1, GuiTheme.WIDGET_BACKGROUND);
 
         int labelY = y + 28;
-        context.drawText(
-                screen.getTextRenderer(),
-                Text.of("Action:"),
+        context.text(
+                screen.getFont(),
+                Component.nullToEmpty("Action:"),
                 x + GuiTheme.PADDING,
                 labelY,
                 GuiTheme.TEXT_PRIMARY,
                 false);
         labelY += 18;
-        context.drawText(
-                screen.getTextRenderer(),
-                Text.of("Sync ID:"),
+        context.text(
+                screen.getFont(),
+                Component.nullToEmpty("Sync ID:"),
                 x + GuiTheme.PADDING,
                 labelY,
                 GuiTheme.TEXT_PRIMARY,
                 false);
         labelY += 16;
-        context.drawText(
-                screen.getTextRenderer(),
-                Text.of("Revision:"),
+        context.text(
+                screen.getFont(),
+                Component.nullToEmpty("Revision:"),
                 x + GuiTheme.PADDING,
                 labelY,
                 GuiTheme.TEXT_PRIMARY,
                 false);
         labelY += 28;
-        context.drawText(
-                screen.getTextRenderer(),
-                Text.of("Button:"),
+        context.text(
+                screen.getFont(),
+                Component.nullToEmpty("Button:"),
                 x + GuiTheme.PADDING,
                 labelY,
                 GuiTheme.TEXT_PRIMARY,
                 false);
         labelY += 16;
-        context.drawText(
-                screen.getTextRenderer(),
-                Text.of("Button ID:"),
+        context.text(
+                screen.getFont(),
+                Component.nullToEmpty("Button ID:"),
                 x + GuiTheme.PADDING,
                 labelY,
                 GuiTheme.TEXT_PRIMARY,
                 false);
         labelY += 16;
-        context.drawText(
-                screen.getTextRenderer(),
-                Text.of("Send times:"),
+        context.text(
+                screen.getFont(),
+                Component.nullToEmpty("Send times:"),
                 x + GuiTheme.PADDING,
                 labelY,
                 GuiTheme.TEXT_PRIMARY,
                 false);
     }
 
-    private SlotActionType getSlotAction(int selectedId) {
+    private ContainerInput getSlotAction(int selectedId) {
         return switch (selectedId) {
-            case 1 -> SlotActionType.QUICK_MOVE;
-            case 2 -> SlotActionType.SWAP;
-            case 3 -> SlotActionType.CLONE;
-            case 4 -> SlotActionType.THROW;
-            case 5 -> SlotActionType.QUICK_CRAFT;
-            case 6 -> SlotActionType.PICKUP_ALL;
-            default -> SlotActionType.PICKUP;
+            case 1 -> ContainerInput.QUICK_MOVE;
+            case 2 -> ContainerInput.SWAP;
+            case 3 -> ContainerInput.CLONE;
+            case 4 -> ContainerInput.THROW;
+            case 5 -> ContainerInput.QUICK_CRAFT;
+            case 6 -> ContainerInput.PICKUP_ALL;
+            default -> ContainerInput.PICKUP;
         };
     }
 }

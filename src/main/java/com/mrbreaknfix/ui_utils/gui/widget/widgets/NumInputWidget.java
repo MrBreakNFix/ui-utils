@@ -13,8 +13,8 @@ import com.mrbreaknfix.ui_utils.gui.widget.Typeable;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 
 public class NumInputWidget extends Widget implements Typeable {
     private String input = "";
@@ -26,7 +26,11 @@ public class NumInputWidget extends Widget implements Typeable {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         int borderColor =
@@ -41,10 +45,10 @@ public class NumInputWidget extends Widget implements Typeable {
         String text = input.isEmpty() ? defaultInput : input;
         int textColor = input.isEmpty() ? GuiTheme.TEXT_PLACEHOLDER : GuiTheme.TEXT_PRIMARY;
 
-        int textWidth = screen.getTextRenderer().getWidth(text);
+        int textWidth = screen.getFont().width(text);
         int textX = x + (width - textWidth) / 2;
-        int textY = y + (height - screen.getTextRenderer().fontHeight) / 2 + 1;
-        context.drawText(screen.getTextRenderer(), text, textX, textY, textColor, false);
+        int textY = y + (height - screen.getFont().lineHeight) / 2 + 1;
+        context.text(screen.getFont(), text, textX, textY, textColor, false);
     }
 
     @Override

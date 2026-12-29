@@ -7,7 +7,7 @@ package com.mrbreaknfix.ui_utils.event.events;
 
 import com.mrbreaknfix.ui_utils.event.Event;
 
-import net.minecraft.util.crash.CrashReport;
+import net.minecraft.CrashReport;
 
 public class GameClosedEvent extends Event {
     // CRASHED or SOFT

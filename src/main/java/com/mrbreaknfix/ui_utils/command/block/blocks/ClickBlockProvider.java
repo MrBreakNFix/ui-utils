@@ -11,7 +11,7 @@ import java.util.List;
 import com.mrbreaknfix.ui_utils.command.block.IBlockProvider;
 import com.mrbreaknfix.ui_utils.command.block.blueprint.*;
 
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ContainerInput;
 
 public class ClickBlockProvider implements IBlockProvider {
     @Override
@@ -24,7 +24,7 @@ public class ClickBlockProvider implements IBlockProvider {
                         .addClause("revision", "with revision", "Number");
 
         String[][] actions =
-                Arrays.stream(SlotActionType.values())
+                Arrays.stream(ContainerInput.values())
                         .map(action -> new String[] {action.name(), action.name()})
                         .toArray(String[][]::new);
 

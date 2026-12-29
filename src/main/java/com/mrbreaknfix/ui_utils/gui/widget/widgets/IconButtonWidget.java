@@ -5,6 +5,7 @@
  */
 package com.mrbreaknfix.ui_utils.gui.widget.widgets;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.UiUtils;
 import com.mrbreaknfix.ui_utils.gui.BaseOverlay;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
@@ -13,10 +14,10 @@ import com.mrbreaknfix.ui_utils.gui.widget.Noisy;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 public class IconButtonWidget extends Widget implements HandCursor, Noisy {
     private Identifier icon;
@@ -25,7 +26,7 @@ public class IconButtonWidget extends Widget implements HandCursor, Noisy {
     public IconButtonWidget(
             String id, String iconPath, int x, int y, int width, int height, BaseOverlay overlay) {
         super(id, x, y, width, height, overlay);
-        this.icon = Identifier.of(UiUtils.MOD_ID, iconPath);
+        this.icon = Identifier.fromNamespaceAndPath(UiUtils.MOD_ID, iconPath);
     }
 
     public void setOnClick(Runnable onClick) {
@@ -34,7 +35,11 @@ public class IconButtonWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         int borderColor =
                 this.isMouseOver(mouseX, mouseY)
                         ? GuiTheme.WIDGET_BORDER_HOVER
@@ -55,7 +60,7 @@ public class IconButtonWidget extends Widget implements HandCursor, Noisy {
                 this.isMouseOver(mouseX, mouseY)
                         ? GuiTheme.BUTTON_BACKGROUND
                         : GuiTheme.BUTTON_BACKGROUND_HOVER);
-        context.drawTexture(
+        context.blit(
                 RenderPipelines.GUI_TEXTURED,
                 icon,
                 x,
@@ -72,7 +77,7 @@ public class IconButtonWidget extends Widget implements HandCursor, Noisy {
 
     @Override
     public void onMouseClick(double mouseX, double mouseY, double button) {
-        if (button != 0) return;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return;
         if (onClick != null) {
             onClick.run();
         } else {

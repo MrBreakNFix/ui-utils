@@ -15,7 +15,7 @@ import com.mrbreaknfix.ui_utils.command.BaseCommand;
 import com.mrbreaknfix.ui_utils.command.CommandResult;
 import com.mrbreaknfix.ui_utils.utils.UIActions;
 
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ContainerInput;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.mc;
 
@@ -24,7 +24,7 @@ public class ClickCommand extends BaseCommand {
     @Override
     @SuppressWarnings("unchecked")
     protected CommandResult<?> executeParsed(List<Object> rawArgs) {
-        if (mc.player == null || mc.player.currentScreenHandler == null)
+        if (mc.player == null || mc.player.containerMenu == null)
             return CommandResult.of(
                     false, "You must have an active screen handler to use this command.");
         ParsedInput input = parseNamedArguments((List<String>) (List<?>) rawArgs);
@@ -33,20 +33,19 @@ public class ClickCommand extends BaseCommand {
         try {
             short slot = Short.parseShort(positional.get(0));
             byte button = Byte.parseByte(positional.get(1));
-            SlotActionType action = SlotActionType.valueOf(positional.get(2).toUpperCase());
+            ContainerInput action = ContainerInput.valueOf(positional.get(2).toUpperCase());
             int syncId =
                     Integer.parseInt(
                             input.named()
                                     .getOrDefault(
                                             "syncId",
-                                            String.valueOf(mc.player.currentScreenHandler.syncId)));
+                                            String.valueOf(mc.player.containerMenu.containerId)));
             int revision =
                     Integer.parseInt(
                             input.named()
                                     .getOrDefault(
                                             "revision",
-                                            String.valueOf(
-                                                    mc.player.currentScreenHandler.getRevision())));
+                                            String.valueOf(mc.player.containerMenu.getStateId())));
             int times = Integer.parseInt(input.named().getOrDefault("times", "1"));
             if (times <= 0 || times > 100)
                 return CommandResult.of(false, "Times must be between 1 and 100.");
@@ -80,7 +79,7 @@ public class ClickCommand extends BaseCommand {
     @Override
     public ArgumentNode getArgumentSchema() {
         ArgumentNode[] actionNodes =
-                Arrays.stream(SlotActionType.values())
+                Arrays.stream(ContainerInput.values())
                         .map(
                                 action ->
                                         ArgumentNode.literal(
@@ -104,7 +103,7 @@ public class ClickCommand extends BaseCommand {
 
     private String getUsage() {
         String validActions =
-                Arrays.stream(SlotActionType.values())
+                Arrays.stream(ContainerInput.values())
                         .map(Enum::name)
                         .collect(Collectors.joining(", "));
         return "Usage: click <slot> <button> <action> [--syncId <id>] [--revision <rev>] [--times <count>]\nValid actions: "

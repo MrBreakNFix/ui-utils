@@ -9,16 +9,15 @@ import java.awt.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mrbreaknfix.ui_utils.gui.GuiTheme;
 import com.mrbreaknfix.ui_utils.gui.widget.Typeable;
 import com.mrbreaknfix.ui_utils.gui.widget.Widget;
 import com.mrbreaknfix.ui_utils.utils.GuiUtils;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.util.math.ColorHelper;
-
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.ARGB;
 
 public class ColorPickerWidget extends Widget implements Typeable {
     private final Consumer<Integer> onColorChange;
@@ -85,13 +84,8 @@ public class ColorPickerWidget extends Widget implements Typeable {
     }
 
     private void setColor(int argb) {
-        this.alpha = ColorHelper.getAlpha(argb) / 255.0f;
-        float[] hsb =
-                Color.RGBtoHSB(
-                        ColorHelper.getRed(argb),
-                        ColorHelper.getGreen(argb),
-                        ColorHelper.getBlue(argb),
-                        null);
+        this.alpha = ARGB.alpha(argb) / 255.0f;
+        float[] hsb = Color.RGBtoHSB(ARGB.red(argb), ARGB.green(argb), ARGB.blue(argb), null);
         this.hue = hsb[0];
         this.saturation = hsb[1];
         this.brightness = hsb[2];
@@ -107,7 +101,11 @@ public class ColorPickerWidget extends Widget implements Typeable {
 
     @Override
     public void render(
-            DrawContext context, Screen screen, double mouseX, double mouseY, float deltaTicks) {
+            GuiGraphicsExtractor context,
+            Screen screen,
+            double mouseX,
+            double mouseY,
+            float deltaTicks) {
         if (!isVisible()) return;
 
         context.fill(x, y, x + width, y + height, GuiTheme.WIDGET_BACKGROUND);
@@ -165,16 +163,16 @@ public class ColorPickerWidget extends Widget implements Typeable {
     }
 
     private void drawColorSquare(
-            DrawContext context, int x, int y, int width, int height, int hueColor) {
+            GuiGraphicsExtractor context, int x, int y, int width, int height, int hueColor) {
         for (int i = 0; i < width; i++) {
             float ratio = (float) i / (float) (width - 1);
-            int interpolatedColor = ColorHelper.lerp(ratio, 0xFFFFFFFF, hueColor);
+            int interpolatedColor = ARGB.srgbLerp(ratio, 0xFFFFFFFF, hueColor);
             context.fill(x + i, y, x + i + 1, y + height, interpolatedColor);
         }
         context.fillGradient(x, y, x + width, y + height, 0x00000000, 0xFF000000);
     }
 
-    private void drawHueSlider(DrawContext context, int x, int y, int width, int height) {
+    private void drawHueSlider(GuiGraphicsExtractor context, int x, int y, int width, int height) {
         for (int i = 0; i < height; i++) {
             context.fill(
                     x, y + i, x + width, y + i + 1, Color.HSBtoRGB((float) i / height, 1.0f, 1.0f));
@@ -182,13 +180,14 @@ public class ColorPickerWidget extends Widget implements Typeable {
     }
 
     private void drawAlphaSlider(
-            DrawContext context, int x, int y, int width, int height, int color) {
+            GuiGraphicsExtractor context, int x, int y, int width, int height, int color) {
         int colorNoAlpha = color & 0x00FFFFFF;
         drawCheckerboard(context, x, y, width, height);
         context.fillGradient(x, y, x + width, y + height, 0xFF000000 | colorNoAlpha, colorNoAlpha);
     }
 
-    private void drawCheckerboard(DrawContext context, int x, int y, int width, int height) {
+    private void drawCheckerboard(
+            GuiGraphicsExtractor context, int x, int y, int width, int height) {
         int squareSize = 4;
         for (int row = 0; row * squareSize < height; row++) {
             for (int col = 0; col * squareSize < width; col++) {
@@ -204,7 +203,7 @@ public class ColorPickerWidget extends Widget implements Typeable {
 
     @Override
     public void onMouseClick(double mouseX, double mouseY, double button) {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return;
 
         if (mouseX >= colorSquareX
                 && mouseX <= colorSquareX + colorSquareSize

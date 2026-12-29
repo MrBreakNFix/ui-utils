@@ -18,9 +18,11 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
+import com.mojang.authlib.exceptions.AuthenticationException;
 import com.mojang.authlib.minecraft.UserApiService;
-import com.mojang.authlib.yggdrasil.ServicesKeyType;
-import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
+import com.mojang.authlib.services.FriendsService;
+import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+import com.mojang.authlib.services.ServicesKeyType;
 import com.mojang.util.UndashedUuid;
 import com.mrbreaknfix.ui_utils.command.ArgumentNode;
 import com.mrbreaknfix.ui_utils.command.BaseCommand;
@@ -29,15 +31,16 @@ import com.mrbreaknfix.ui_utils.mixin.FileCacheAccessor;
 import com.mrbreaknfix.ui_utils.mixin.MinecraftClientAccessor;
 import com.mrbreaknfix.ui_utils.mixin.PlayerSkinProviderAccessor;
 
-import net.minecraft.client.network.SocialInteractionsManager;
-import net.minecraft.client.session.ProfileKeys;
-import net.minecraft.client.session.Session;
-import net.minecraft.client.session.report.AbuseReportContext;
-import net.minecraft.client.session.report.ReporterEnvironment;
-import net.minecraft.client.texture.PlayerSkinProvider;
-import net.minecraft.client.texture.PlayerSkinTextureDownloader;
-import net.minecraft.network.encryption.SignatureVerifier;
-import net.minecraft.util.ApiServices;
+import net.minecraft.client.User;
+import net.minecraft.client.gui.screens.social.PlayerSocialManager;
+import net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler;
+import net.minecraft.client.multiplayer.ProfileKeyPairManager;
+import net.minecraft.client.multiplayer.chat.report.ReportEnvironment;
+import net.minecraft.client.multiplayer.chat.report.ReportingContext;
+import net.minecraft.client.renderer.texture.SkinTextureDownloader;
+import net.minecraft.client.resources.SkinManager;
+import net.minecraft.server.Services;
+import net.minecraft.util.SignatureValidator;
 import net.minecraft.util.Util;
 
 import static com.mrbreaknfix.ui_utils.UiUtils.LOGGER;
@@ -56,14 +59,14 @@ public class AccountCommand extends BaseCommand {
                     return CommandResult.of(false, "Usage: account get <uuid|username|session>");
                 }
                 String type = (String) parsedArgs.get(1);
-                Session session = mc.getSession();
-                UUID uuid = session.getUuidOrNull();
+                User session = mc.getUser();
+                UUID uuid = session.getProfileId();
                 switch (type) {
                     case "uuid" -> {
                         return CommandResult.of(true, uuid != null ? uuid.toString() : "N/A");
                     }
                     case "username" -> {
-                        return CommandResult.of(true, session.getUsername());
+                        return CommandResult.of(true, session.getName());
                     }
                     case "session" -> {
                         return CommandResult.of(true, session.getAccessToken());
@@ -84,30 +87,30 @@ public class AccountCommand extends BaseCommand {
                 }
                 String type = (String) parsedArgs.get(1);
                 String value = (String) parsedArgs.get(2);
-                Session currentSession = mc.getSession();
-                Session newSession;
+                User currentSession = mc.getUser();
+                User newSession;
                 switch (type) {
                     case "uuid" ->
                             newSession =
-                                    new Session(
-                                            currentSession.getUsername(),
+                                    new User(
+                                            currentSession.getName(),
                                             UndashedUuid.fromStringLenient(value),
                                             currentSession.getAccessToken(),
                                             Optional.empty(),
                                             Optional.empty());
                     case "username" ->
                             newSession =
-                                    new Session(
+                                    new User(
                                             value,
-                                            currentSession.getUuidOrNull(),
+                                            currentSession.getProfileId(),
                                             currentSession.getAccessToken(),
                                             Optional.empty(),
                                             Optional.empty());
                     case "session" ->
                             newSession =
-                                    new Session(
-                                            currentSession.getUsername(),
-                                            currentSession.getUuidOrNull(),
+                                    new User(
+                                            currentSession.getName(),
+                                            currentSession.getProfileId(),
                                             value,
                                             Optional.empty(),
                                             Optional.empty());
@@ -119,8 +122,8 @@ public class AccountCommand extends BaseCommand {
                 return CommandResult.of(true, "Account part updated successfully.");
             }
             case "dump" -> {
-                Session session = mc.getSession();
-                UUID uuid = session.getUuidOrNull();
+                User session = mc.getUser();
+                UUID uuid = session.getProfileId();
                 return CommandResult.of(
                         true,
                         """
@@ -129,7 +132,7 @@ public class AccountCommand extends BaseCommand {
                         Username: %s
                         Access Token: %s
                         """
-                                .formatted(uuid, session.getUsername(), session.getAccessToken()));
+                                .formatted(uuid, session.getName(), session.getAccessToken()));
             }
             case "export" -> {
                 if (parsedArgs.size() < 2) {
@@ -170,11 +173,11 @@ public class AccountCommand extends BaseCommand {
     }
 
     private JsonObject getSessionAsJson() {
-        Session session = mc.getSession();
-        UUID uuid = session.getUuidOrNull();
+        User session = mc.getUser();
+        UUID uuid = session.getProfileId();
         JsonObject jsonBody = new JsonObject();
         jsonBody.addProperty("uuid", uuid != null ? uuid.toString() : null);
-        jsonBody.addProperty("username", session.getUsername());
+        jsonBody.addProperty("username", session.getName());
         jsonBody.addProperty("accessToken", session.getAccessToken());
         return jsonBody;
     }
@@ -192,8 +195,8 @@ public class AccountCommand extends BaseCommand {
             String uuidStr = json.get("uuid").getAsString();
             String accessToken = json.get("accessToken").getAsString();
 
-            Session newSession =
-                    new Session(
+            User newSession =
+                    new User(
                             username,
                             UndashedUuid.fromStringLenient(uuidStr),
                             accessToken,
@@ -300,43 +303,64 @@ public class AccountCommand extends BaseCommand {
                 """;
     }
 
-    public static void setSession(Session session) {
+    public static void setSession(User session) {
         MinecraftClientAccessor mca = (MinecraftClientAccessor) mc;
         mca.setSession(session);
 
-        YggdrasilAuthenticationService yggdrasilAuthenticationService =
-                new YggdrasilAuthenticationService(mc.getNetworkProxy());
-        applyLoginEnvironment(yggdrasilAuthenticationService);
+        MinecraftServicesDiscoveryService discoveryService =
+                MinecraftServicesDiscoveryService.create(mc.getProxy());
+        applyLoginEnvironment(discoveryService);
 
-        UserApiService apiService =
-                yggdrasilAuthenticationService.createUserApiService(session.getAccessToken());
+        UserApiService apiService = discoveryService.createUserApiService(session.getAccessToken());
         mca.setUserApiService(apiService);
-        mca.setSocialInteractionsManager(new SocialInteractionsManager(mc, apiService));
-        mca.setProfileKeys(ProfileKeys.create(apiService, session, mc.runDirectory.toPath()));
-        mca.setAbuseReportContext(
-                AbuseReportContext.create(ReporterEnvironment.ofIntegratedServer(), apiService));
+        mca.setUserPropertiesFuture(
+                CompletableFuture.supplyAsync(
+                        () -> fetchUserProperties(apiService), Util.nonCriticalIoPool()));
+        FriendsService friendsService =
+                discoveryService.createFriendsService(session.getAccessToken());
+        mca.getRemoteFriendListUpdateHandler().close();
+        RemoteFriendListUpdateHandler friendListUpdateHandler =
+                new RemoteFriendListUpdateHandler(friendsService, mc);
+        mca.setRemoteFriendListUpdateHandler(friendListUpdateHandler);
+        PlayerSocialManager socialManager =
+                new PlayerSocialManager(mc, apiService, friendsService, friendListUpdateHandler);
+        mca.setSocialInteractionsManager(socialManager);
+        if (socialManager.isFriendListEnabled()) {
+            friendListUpdateHandler.start();
+        }
+        mca.setProfileKeys(
+                ProfileKeyPairManager.create(apiService, session, mc.gameDirectory.toPath()));
+        mca.setAbuseReportContext(ReportingContext.create(ReportEnvironment.local(), apiService));
         mca.setGameProfileFuture(
                 CompletableFuture.supplyAsync(
                         () ->
-                                mc.getApiServices()
+                                mc.services()
                                         .sessionService()
-                                        .fetchProfile(mc.getSession().getUuidOrNull(), true),
-                        Util.getIoWorkerExecutor()));
+                                        .fetchProfile(mc.getUser().getProfileId(), true),
+                        Util.ioPool()));
     }
 
-    public static void applyLoginEnvironment(YggdrasilAuthenticationService authService) {
+    private static UserApiService.UserProperties fetchUserProperties(UserApiService apiService) {
+        try {
+            return apiService.fetchProperties();
+        } catch (AuthenticationException e) {
+            LOGGER.error("Failed to fetch user properties", e);
+            return UserApiService.OFFLINE_PROPERTIES;
+        }
+    }
+
+    public static void applyLoginEnvironment(MinecraftServicesDiscoveryService authService) {
         MinecraftClientAccessor mca = (MinecraftClientAccessor) mc;
-        SignatureVerifier.create(authService.getServicesKeySet(), ServicesKeyType.PROFILE_KEY);
-        PlayerSkinProvider.FileCache skinCache =
-                ((PlayerSkinProviderAccessor) mc.getSkinProvider()).getSkinCache();
-        Path skinCachePath = ((FileCacheAccessor) skinCache).getDirectory();
-        mca.setApiServices(ApiServices.create(authService, mc.runDirectory));
+        SignatureValidator.from(authService.getServicesKeySet(), ServicesKeyType.PROFILE_KEY);
+        SkinManager.TextureCache skinCache =
+                ((PlayerSkinProviderAccessor) mc.getSkinManager()).getSkinCache();
+        Path skinCachePath = ((FileCacheAccessor) skinCache).getRoot();
+        mca.setApiServices(Services.create(authService, mc.gameDirectory));
         mca.setSkinProvider(
-                new PlayerSkinProvider(
+                new SkinManager(
                         skinCachePath,
-                        mc.getApiServices(),
-                        new PlayerSkinTextureDownloader(
-                                mc.getNetworkProxy(), mc.getTextureManager(), mc),
+                        mc.services(),
+                        new SkinTextureDownloader(mc.getProxy(), mc.getTextureManager(), mc),
                         mc));
     }
 }
